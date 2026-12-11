@@ -1,0 +1,26 @@
+# Build dosyaları
+bin/
+obj/
+
+# Veritabanı
+*.db
+*.db-shm
+*.db-wal
+
+# Geliştirme ayarları
+appsettings.Development.json
+
+# Mac dosyaları
+.DS_Store
+
+# IDE dosyaları
+.vs/
+.vscode/
+
+# Veritabanı dosyaları
+*.db
+*.sqlite
+*.sqlite3
+
+# Öğrenci belgeleri ve yüklenen dosyalar
+wwwroot/uploads/

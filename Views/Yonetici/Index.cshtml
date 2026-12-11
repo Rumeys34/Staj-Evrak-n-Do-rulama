@@ -1,0 +1,428 @@
+@model StajEvrakDogrulama.Models.AdminDashboardViewModel
+
+@{
+    ViewData["Title"] = "Yönetici Paneli";
+
+    var f = Model.Filtre;
+
+    bool importVar =
+        ViewBag.ImportResult != null || ViewBag.UploadError != null;
+
+    var aktifSekme =
+        importVar ? "veri"
+        : string.Equals(f.Sekme, "tamamlanan", StringComparison.OrdinalIgnoreCase) ? "tamamlanan"
+        : string.Equals(f.Sekme, "ogrenciler", StringComparison.OrdinalIgnoreCase) ? "ogrenciler"
+        : "belgeler";
+
+    string SekmeSinifi(string ad) => aktifSekme == ad ? "active" : "";
+    string PaneSinifi(string ad) => aktifSekme == ad ? "show active" : "";
+
+    string DurumSinifi(string durum) => durum switch
+    {
+        "Onaylandı" => "bg-success",
+        "Hatalı/Eksik" => "bg-danger",
+        "Tamamlandı" => "bg-primary",
+        "İnceleniyor" => "bg-info text-dark",
+        _ => "bg-warning text-dark"
+    };
+
+    var durumlar = new[]
+    {
+        "Kontrol Bekliyor", "İnceleniyor", "Hatalı/Eksik", "Onaylandı", "Tamamlandı"
+    };
+
+    int Say(string durum) =>
+        Model.DurumSayilari.TryGetValue(durum, out var n) ? n : 0;
+}
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1">Yönetici Paneli</h1>
+            <p class="text-muted mb-0">Staj evrak ve öğrenci işlemleri</p>
+        </div>
+        <a asp-controller="Giris"
+           asp-action="Cikis"
+           class="btn btn-outline-danger">
+            Çıkış Yap
+        </a>
+    </div>
+
+    @if (TempData["Mesaj"] is string mesaj)
+    {
+        <div class="alert alert-info">@mesaj</div>
+    }
+
+    <!-- RAPOR ÖZETİ -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md">
+            <div class="card h-100 shadow-sm text-center">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Toplam Belge</div>
+                    <div class="fs-3 fw-semibold">@Model.ToplamBelge</div>
+                </div>
+            </div>
+        </div>
+        @foreach (var d in durumlar)
+        {
+            <div class="col-6 col-md">
+                <a class="text-decoration-none"
+                   asp-action="Index"
+                   asp-route-durum="@d"
+                   asp-route-sekme="@(d == "Tamamlandı" ? "tamamlanan" : "belgeler")">
+                    <div class="card h-100 shadow-sm text-center">
+                        <div class="card-body py-3">
+                            <div class="small"><span class="badge @DurumSinifi(d)">@d</span></div>
+                            <div class="fs-3 fw-semibold text-dark">@Say(d)</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+
+    <!-- FİLTRELER -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-2 align-items-end">
+                <input type="hidden" name="sekme" value="@aktifSekme" />
+
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Ara (ad, öğrenci no, dosya)</label>
+                    <input type="text" name="arama" class="form-control" value="@f.Arama" />
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Durum</label>
+                    <select name="durum" class="form-select">
+                        <option value="">Tümü</option>
+                        @foreach (var d in durumlar)
+                        {
+                            <option value="@d" selected="@(f.Durum == d)">@d</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Bölüm</label>
+                    <select name="bolum" class="form-select">
+                        <option value="">Tümü</option>
+                        @foreach (var b in Model.Bolumler)
+                        {
+                            <option value="@b" selected="@(string.Equals(f.Bolum, b, StringComparison.OrdinalIgnoreCase))">@b</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Yükleme: başlangıç</label>
+                    <input type="date" name="baslangic" class="form-control"
+                           value="@(f.Baslangic?.ToString("yyyy-MM-dd"))" />
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Yükleme: bitiş</label>
+                    <input type="date" name="bitis" class="form-control"
+                           value="@(f.Bitis?.ToString("yyyy-MM-dd"))" />
+                </div>
+
+                <div class="col-md-1 d-grid">
+                    <button type="submit" class="btn btn-primary">Filtrele</button>
+                </div>
+
+                <div class="col-12">
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Filtreleri temizle</a>
+                    <a asp-action="RaporCsv"
+                       asp-route-arama="@f.Arama"
+                       asp-route-durum="@f.Durum"
+                       asp-route-bolum="@f.Bolum"
+                       asp-route-baslangic="@(f.Baslangic?.ToString("yyyy-MM-dd"))"
+                       asp-route-bitis="@(f.Bitis?.ToString("yyyy-MM-dd"))"
+                       class="btn btn-sm btn-outline-success">
+                        Filtrelenmiş raporu CSV indir
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SEKMELER -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @SekmeSinifi("belgeler")" data-bs-toggle="tab"
+                    data-bs-target="#sekme-belgeler" type="button" role="tab">
+                Belgeler (@Model.Belgeler.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @SekmeSinifi("tamamlanan")" data-bs-toggle="tab"
+                    data-bs-target="#sekme-tamamlanan" type="button" role="tab">
+                Tamamlandı (@Model.Tamamlananlar.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @SekmeSinifi("ogrenciler")" data-bs-toggle="tab"
+                    data-bs-target="#sekme-ogrenciler" type="button" role="tab">
+                Öğrenciler (@Model.Students.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @SekmeSinifi("veri")" data-bs-toggle="tab"
+                    data-bs-target="#sekme-veri" type="button" role="tab">
+                Veri Seti Yükle
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- BELGELER (tamamlanmamış) -->
+        <div class="tab-pane fade @PaneSinifi("belgeler")" id="sekme-belgeler" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    @if (Model.Belgeler.Count == 0)
+                    {
+                        <p class="text-muted mb-0">Bu filtreyle eşleşen belge yok.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Öğrenci</th>
+                                        <th>No</th>
+                                        <th>Dosya</th>
+                                        <th>Yüklenme</th>
+                                        <th>Durum</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var s in Model.Belgeler)
+                                    {
+                                        <tr>
+                                            <td>@s.AdSoyad</td>
+                                            <td>@s.OgrenciNo</td>
+                                            <td>@s.Belge.DosyaAdi</td>
+                                            <td>@s.Belge.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                                            <td><span class="badge @DurumSinifi(s.Belge.Durum)">@s.Belge.Durum</span></td>
+                                            <td class="text-end">
+                                                <a asp-action="Belge" asp-route-id="@s.Belge.Id"
+                                                   class="btn btn-sm btn-outline-primary">İncele</a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- TAMAMLANDI -->
+        <div class="tab-pane fade @PaneSinifi("tamamlanan")" id="sekme-tamamlanan" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Tamamlanan başvurular güncellenemez; yalnızca görüntülenebilir,
+                        Ek-17 üretilebilir veya silinebilir.
+                    </p>
+
+                    @if (Model.Tamamlananlar.Count > 0)
+                    {
+                        <a asp-action="Ek17Toplu" class="btn btn-success mb-3">
+                            Tüm tamamlananlar için Ek-17 listesi (Excel)
+                        </a>
+                    }
+
+                    @if (Model.Tamamlananlar.Count == 0)
+                    {
+                        <p class="text-muted mb-0">Tamamlanan başvuru yok.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Öğrenci</th>
+                                        <th>No</th>
+                                        <th>Bölüm</th>
+                                        <th>Staj Tarihleri</th>
+                                        <th>Gün</th>
+                                        <th>Tamamlanma</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var s in Model.Tamamlananlar)
+                                    {
+                                        <tr>
+                                            <td>@s.AdSoyad</td>
+                                            <td>@s.OgrenciNo</td>
+                                            <td>@s.Bolum</td>
+                                            <td>
+                                                @(s.Belge.StajBaslangic?.ToString("dd.MM.yyyy")) -
+                                                @(s.Belge.StajBitis?.ToString("dd.MM.yyyy"))
+                                            </td>
+                                            <td>@s.Belge.StajGunSayisi</td>
+                                            <td>@(s.Belge.TamamlanmaTarihi?.ToString("dd.MM.yyyy HH:mm"))</td>
+                                            <td class="text-end text-nowrap">
+                                                <a asp-action="Belge" asp-route-id="@s.Belge.Id"
+                                                   class="btn btn-sm btn-outline-secondary">Görüntüle</a>
+                                                <a asp-action="Ek17Uret" asp-route-id="@s.Belge.Id"
+                                                   class="btn btn-sm btn-success">Ek-17 Oluştur</a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- ÖĞRENCİLER -->
+        <div class="tab-pane fade @PaneSinifi("ogrenciler")" id="sekme-ogrenciler" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    @if (Model.Students.Count == 0)
+                    {
+                        <p class="text-muted mb-0">Bu filtreyle eşleşen öğrenci yok.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Ad Soyad</th>
+                                        <th>Öğrenci No</th>
+                                        <th>Bölüm</th>
+                                        <th>Teslim Yılı</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var student in Model.Students)
+                                    {
+                                        <tr>
+                                            <td>@student.AdSoyad</td>
+                                            <td>@student.OgrenciNo</td>
+                                            <td>@student.Bolum</td>
+                                            <td>@student.TeslimYili</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- VERİ SETİ -->
+        <div class="tab-pane fade @PaneSinifi("veri")" id="sekme-veri" role="tabpanel">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white">
+            <h2 class="h5 mb-0">Öğrenci veri seti</h2>
+        </div>
+
+        <div class="card-body">
+            <p class="text-muted">
+                CSV veya XLSX dosyası seçip öğrenci satırlarını aktar.
+            </p>
+
+            @if (ViewBag.UploadError is string uploadError)
+            {
+                <div class="alert alert-danger">@uploadError</div>
+            }
+
+            <form asp-controller="Yonetici"
+                  asp-action="Import"
+                  method="post"
+                  enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="studentFile" class="form-label">Veri dosyası</label>
+                    <input id="studentFile"
+                           name="file"
+                           class="form-control"
+                           type="file"
+                           accept=".csv,.xlsx"
+                           required />
+                    <div class="form-text">
+                        En fazla 5 MB. CSV başlıkları şablondakiyle aynı olmalı.
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Dosyayı yükle ve aktar
+                </button>
+
+                <a asp-controller="Yonetici"
+                   asp-action="CsvTemplate"
+                   class="btn btn-outline-secondary ms-2">
+                    CSV şablonunu indir
+                </a>
+            </form>
+
+            @if (ViewBag.ImportResult is StajEvrakDogrulama.Models.StudentImportResult result)
+            {
+                <hr />
+                <h3 class="h6">Aktarım sonucu</h3>
+                <p>
+                    Toplam satır: @result.TotalRows —
+                    Geçerli satır: @result.ValidRows
+                </p>
+
+                @if (result.Errors.Count > 0)
+                {
+                    <div class="alert alert-danger">
+                        Dosya aktarılmadı. Aşağıdaki hataları düzeltip yeniden yükle.
+                    </div>
+
+                    <ul class="text-danger">
+                        @foreach (var error in result.Errors)
+                        {
+                            <li>@error</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="alert alert-success">
+                        Öğrenci hesapları oluşturuldu. Geçici parolaları şimdi kaydet;
+                        sayfadan ayrılınca tekrar gösterilmez.
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Öğrenci ID</th>
+                                    <th>Kullanıcı Adı</th>
+                                    <th>Geçici Parola</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var account in result.Accounts)
+                                {
+                                    <tr>
+                                        <td>@account.OgrenciNo</td>
+                                        <td>@account.KullaniciAdi</td>
+                                        <td><code>@account.TemporaryPassword</code></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+        </div>
+
+    </div>
+</div>

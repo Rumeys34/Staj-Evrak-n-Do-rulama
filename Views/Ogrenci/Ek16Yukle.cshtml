@@ -1,0 +1,303 @@
+@model StajEvrakDogrulama.Models.Ek16Belge?
+
+@{
+    ViewData["Title"] = "Ek-16 Yükle";
+
+    var durumSinifi = Model?.Durum switch
+    {
+        "Onaylandı" => "bg-success",
+        "Hatalı/Eksik" => "bg-danger",
+        "Tamamlandı" => "bg-primary",
+        _ => "bg-warning text-dark"
+    };
+}
+
+<div class="container mt-4 mb-5">
+
+    <div class="row justify-content-center">
+
+        <div class="col-lg-9">
+
+            <h2 class="mb-3">
+                Ek-16 Staj Belgesi Yükle
+            </h2>
+
+            <p class="text-muted">
+                Staj başvuru süreciniz için Ek-16 belgenizi
+                aşağıdaki alandan yükleyebilirsiniz.
+            </p>
+
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-header">
+                    <h3 class="h5 mb-0">
+                        Belge Yükleme
+                    </h3>
+                </div>
+
+                <div class="card-body">
+
+                    @if (TempData["Mesaj"] != null)
+                    {
+                        <div class="alert alert-success">
+                            @TempData["Mesaj"]
+                        </div>
+                    }
+
+                    @if (ViewBag.Hata != null)
+                    {
+                        <div class="alert alert-danger">
+                            @ViewBag.Hata
+                        </div>
+                    }
+
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div class="alert alert-danger">
+
+                            @foreach (var hata in ViewData.ModelState.Values
+                                .SelectMany(x => x.Errors))
+                            {
+                                <div>
+                                    @hata.ErrorMessage
+                                </div>
+                            }
+
+                        </div>
+                    }
+
+                    <form asp-controller="Ogrenci"
+                          asp-action="Ek16Yukle"
+                          method="post"
+                          enctype="multipart/form-data">
+
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+
+                            <label for="dosya" class="form-label fw-bold">
+                                Ek-16 Dosyanızı Seçin
+                            </label>
+
+                            <input type="file"
+                                   id="dosya"
+                                   name="dosya"
+                                   class="form-control"
+                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                   required />
+
+                            <div class="form-text">
+                                İzin verilen formatlar:
+                                PDF, DOC, DOCX, JPG, JPEG ve PNG.
+                            </div>
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label fw-bold">
+                                Haftalık Staj Günleriniz
+                            </label>
+
+                            @{
+                                var gunSecenekleri = new[]
+                                {
+                                    (1, "Pazartesi"), (2, "Salı"), (3, "Çarşamba"),
+                                    (4, "Perşembe"), (5, "Cuma"), (6, "Cumartesi"), (0, "Pazar")
+                                };
+
+                                var oncekiGunler = Model?.SecilenGunler().Select(g => (int)g).ToHashSet()
+                                                   ?? new HashSet<int>();
+                            }
+
+                            <div>
+                                @foreach (var (deger, ad) in gunSecenekleri)
+                                {
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input"
+                                               type="checkbox"
+                                               name="gunler"
+                                               id="gun@(deger)"
+                                               value="@deger"
+                                               checked="@oncekiGunler.Contains(deger)" />
+                                        <label class="form-check-label" for="gun@(deger)">@ad</label>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="form-text">
+                                Sistem, belgedeki tarih aralığında bu günlere denk gelen
+                                (resmî tatiller hariç) staj gün sayısını hesaplayıp
+                                belgedeki gün sayısıyla karşılaştırır.
+                            </div>
+
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-primary">
+
+                            <i class="bi bi-upload"></i>
+                            Ek-16 Yükle
+
+                        </button>
+
+                    </form>
+
+                </div>
+            </div>
+
+            @if (Model != null)
+            {
+                <div class="card shadow-sm">
+
+                    <div class="card-header">
+                        <h3 class="h5 mb-0">
+                            Son Belge Kontrol Sonucu
+                        </h3>
+                    </div>
+
+                    <div class="card-body">
+
+                        <p>
+                            <strong>Dosya:</strong>
+                            @Model.DosyaAdi
+                        </p>
+
+                        <p>
+                            <strong>Dosya Türü:</strong>
+                            @Model.DosyaTuru.ToUpperInvariant()
+                        </p>
+
+                        <p>
+                            <strong>Yüklenme Tarihi:</strong>
+                            @Model.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")
+                        </p>
+
+                        <p>
+                            <strong>Durum:</strong>
+
+                            <span class="badge @durumSinifi">
+                                @Model.Durum
+                            </span>
+                        </p>
+
+                        <hr />
+
+                        <h4 class="h6 mb-3">
+                            Kontrol Raporu
+                        </h4>
+
+                        @if (!string.IsNullOrWhiteSpace(Model.KontrolRaporu))
+                        {
+                            <div class="alert alert-info"
+                                 style="white-space: pre-line;">
+
+                                @Model.KontrolRaporu
+
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-secondary">
+                                Henüz kontrol raporu oluşturulmadı.
+                            </div>
+                        }
+
+                    </div>
+                </div>
+
+                @if (Model.MuhendisSayisi is int ms && ms >= 1 && ms < 5)
+                {
+                    <div class="card border-warning shadow-sm mt-4">
+                        <div class="card-header bg-warning-subtle">
+                            <h3 class="h5 mb-0">Mühendis Bilgisi Gerekli</h3>
+                        </div>
+                        <div class="card-body">
+                            <p>
+                                Belgede mühendis sayısı <strong>@ms</strong> görünüyor (5'ten az).
+                                Lütfen mühendisin mezun olduğu bölümü belirtin.
+                            </p>
+
+                            <form asp-controller="Ogrenci"
+                                  asp-action="MuhendisBolumuKaydet"
+                                  method="post"
+                                  class="row g-2">
+                                @Html.AntiForgeryToken()
+                                <div class="col-md-8">
+                                    <input type="text"
+                                           name="muhendisBolumu"
+                                           class="form-control"
+                                           maxlength="120"
+                                           value="@Model.MuhendisBolumu"
+                                           placeholder="Örn. Bilgisayar Mühendisliği"
+                                           required />
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-warning w-100">Kaydet</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                <div class="card shadow-sm mt-4">
+                    <div class="card-header">
+                        <h3 class="h5 mb-0">Staj Evrağı Teslim Google Form</h3>
+                    </div>
+                    <div class="card-body">
+
+                        @if (Model.Durum == "Tamamlandı")
+                        {
+                            <div class="alert alert-success mb-2">
+                                Belgeniz tamamlandı ve bilgiler Google Form'a kaydedildi.
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="text-muted">
+                                Staj evrağı teslim Google Form bağlantısını girin.
+                                Belgeniz onaylandığında bilgiler forma otomatik kaydedilir.
+                            </p>
+
+                            <form asp-controller="Ogrenci"
+                                  asp-action="GoogleFormKaydet"
+                                  method="post"
+                                  class="row g-2">
+                                @Html.AntiForgeryToken()
+                                <div class="col-md-9">
+                                    <input type="url"
+                                           name="googleFormUrl"
+                                           class="form-control"
+                                           value="@Model.GoogleFormUrl"
+                                           placeholder="https://docs.google.com/forms/d/e/.../viewform"
+                                           required />
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-primary w-100">Bağlantıyı Kaydet</button>
+                                </div>
+                            </form>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(Model.GoogleFormSonuc))
+                        {
+                            <div class="form-text mt-2">
+                                Form durumu: @Model.GoogleFormSonuc
+                            </div>
+                        }
+
+                    </div>
+                </div>
+            }
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (TempData["Popup"] is string popupMesaji)
+    {
+        <script>
+            alert(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(popupMesaji)));
+        </script>
+    }
+}

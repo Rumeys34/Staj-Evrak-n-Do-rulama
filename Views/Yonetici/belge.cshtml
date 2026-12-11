@@ -1,0 +1,233 @@
+@model StajEvrakDogrulama.Models.BelgeSatiri
+
+@{
+    var b = Model.Belge;
+
+    ViewData["Title"] = "Belge İnceleme";
+
+    string DurumSinifi(string durum) => durum switch
+    {
+        "Onaylandı" => "bg-success",
+        "Hatalı/Eksik" => "bg-danger",
+        "Tamamlandı" => "bg-primary",
+        "İnceleniyor" => "bg-info text-dark",
+        _ => "bg-warning text-dark"
+    };
+
+    var kontroller = new (string Ad, bool Sonuc)[]
+    {
+        ("Dosya formatı", b.FormatKontrolu),
+        ("Öğrenci bilgileri (ad soyad, numara)", b.OgrenciBilgileriKontrolu),
+        ("T.C. kimlik numarası", b.TcKimlikKontrolu),
+        ("İletişim bilgileri (e-posta, telefon, adres)", b.IletisimBilgileriKontrolu),
+        ("Tarihler (teslim süresi, öğretim yılı)", b.TarihKontrolu),
+        ("Staj gün sayısı", b.StajGunKontrolu),
+        ("Zorunlu alanlar / mühendis sayısı", b.BosAlanKontrolu),
+        ("İmza (yönetici görsel onayı)", b.ImzaKontrolu),
+        ("Kaşe (yönetici görsel onayı)", b.KaseKontrolu)
+    };
+}
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="h3 mb-1">Belge İnceleme</h1>
+            <p class="text-muted mb-0">@Model.AdSoyad — @Model.OgrenciNo — @Model.Bolum</p>
+        </div>
+        <a asp-action="Index"
+           asp-route-sekme="@(b.Tamamlandi ? "tamamlanan" : "belgeler")"
+           class="btn btn-outline-secondary">
+            ← Listeye dön
+        </a>
+    </div>
+
+    @if (TempData["Mesaj"] is string mesaj)
+    {
+        <div class="alert alert-info">@mesaj</div>
+    }
+
+    <div class="row g-3">
+
+        <!-- SOL: BİLGİLER + İŞLEMLER -->
+        <div class="col-lg-5">
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Belge</h2></div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5">Durum</dt>
+                        <dd class="col-7"><span class="badge @DurumSinifi(b.Durum)">@b.Durum</span></dd>
+
+                        <dt class="col-5">Dosya</dt>
+                        <dd class="col-7">
+                            <a asp-action="Dosya" asp-route-id="@b.Id" target="_blank">@b.DosyaAdi</a>
+                        </dd>
+
+                        <dt class="col-5">Yüklenme</dt>
+                        <dd class="col-7">@b.YuklenmeTarihi.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                        <dt class="col-5">Staj tarihleri</dt>
+                        <dd class="col-7">
+                            @if (b.StajBaslangic.HasValue && b.StajBitis.HasValue)
+                            {
+                                @($"{b.StajBaslangic:dd.MM.yyyy} - {b.StajBitis:dd.MM.yyyy}")
+                            }
+                            else
+                            {
+                                <span class="text-muted">okunamadı</span>
+                            }
+                        </dd>
+
+                        <dt class="col-5">Staj günü</dt>
+                        <dd class="col-7">
+                            @(b.StajGunSayisi?.ToString() ?? "-")
+                        </dd>
+
+                        <dt class="col-5">Mühendis sayısı</dt>
+                        <dd class="col-7">
+                            @(b.MuhendisSayisi?.ToString() ?? "-")
+                            @if (!string.IsNullOrWhiteSpace(b.MuhendisBolumu))
+                            {
+                                <span class="text-muted">(@b.MuhendisBolumu)</span>
+                            }
+                        </dd>
+
+                        <dt class="col-5">Google Form</dt>
+                        <dd class="col-7">
+                            @if (string.IsNullOrWhiteSpace(b.GoogleFormUrl))
+                            {
+                                <span class="text-muted">girilmedi</span>
+                            }
+                            else
+                            {
+                                <a href="@b.GoogleFormUrl" target="_blank" rel="noopener noreferrer">bağlantı</a>
+                                @(b.GoogleFormGonderildi ? " — gönderildi" : " — gönderilmedi")
+                            }
+                        </dd>
+
+                        @if (!string.IsNullOrWhiteSpace(b.GoogleFormSonuc))
+                        {
+                            <dt class="col-5">Form sonucu</dt>
+                            <dd class="col-7">@b.GoogleFormSonuc</dd>
+                        }
+
+                        @if (b.TamamlanmaTarihi.HasValue)
+                        {
+                            <dt class="col-5">Tamamlanma</dt>
+                            <dd class="col-7">@b.TamamlanmaTarihi.Value.ToString("dd.MM.yyyy HH:mm")</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">İşlemler</h2></div>
+                <div class="card-body d-grid gap-2">
+
+                    @if (b.Tamamlandi)
+                    {
+                        <a asp-action="Ek17Uret" asp-route-id="@b.Id" class="btn btn-success">
+                            Ek-17 Oluştur
+                        </a>
+
+                        <div class="form-text">
+                            Tamamlanan belge güncellenemez. Yalnızca silinebilir.
+                        </div>
+                    }
+                    else
+                    {
+                        @if (b.Durum == "İnceleniyor")
+                        {
+                            <form asp-action="Onayla" asp-route-id="@b.Id" method="post"
+                                  onsubmit="return confirm('İmza ve kaşe alanlarını kontrol ettiniz mi? Belge onaylanacak.');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-success w-100">
+                                    İmza/kaşe kontrol edildi — Onayla
+                                </button>
+                            </form>
+                        }
+
+                        @if (b.Durum == "Onaylandı")
+                        {
+                            <form asp-action="TamamlamayiTekrarDene" asp-route-id="@b.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-primary w-100">
+                                    Tamamlamayı / Google Form gönderimini yeniden dene
+                                </button>
+                            </form>
+                        }
+
+                        <form asp-action="HataliIsaretle" asp-route-id="@b.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="text" name="not" class="form-control mb-2"
+                                   maxlength="300" placeholder="Öğrenciye gösterilecek not (isteğe bağlı)" />
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                Hatalı/Eksik olarak işaretle
+                            </button>
+                        </form>
+                    }
+
+                    <form asp-action="Sil" asp-route-id="@b.Id" method="post"
+                          onsubmit="return confirm('Bu belge kalıcı olarak silinecek. Emin misiniz?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-secondary w-100">Belgeyi sil</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAĞ: KONTROLLER + RAPOR + OCR -->
+        <div class="col-lg-7">
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Kontrol Sonuçları</h2></div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var (ad, sonuc) in kontroller)
+                    {
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>@ad</span>
+                            <span class="badge @(sonuc ? "bg-success" : "bg-secondary")">
+                                @(sonuc ? "Başarılı" : "Başarısız / bekliyor")
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Kontrol Raporu</h2></div>
+                <div class="card-body">
+                    @if (string.IsNullOrWhiteSpace(b.KontrolRaporu))
+                    {
+                        <p class="text-muted mb-0">Rapor oluşturulmadı.</p>
+                    }
+                    else
+                    {
+                        <div style="white-space: pre-line;">@b.KontrolRaporu</div>
+                    }
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h2 class="h5 mb-0">OCR / Okunan Metin</h2>
+                </div>
+                <div class="card-body">
+                    @if (string.IsNullOrWhiteSpace(b.OcrMetni))
+                    {
+                        <p class="text-muted mb-0">Belgeden metin okunamadı.</p>
+                    }
+                    else
+                    {
+                        <details>
+                            <summary>Ham metni göster</summary>
+                            <pre class="mt-2 small" style="white-space: pre-wrap;">@b.OcrMetni</pre>
+                        </details>
+                    }
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
