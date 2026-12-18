@@ -94,7 +94,7 @@ def flow():
 
 
 def classes():
-    f = Figure(1040, 710, "UML sınıf diyagramı")
+    f = Figure(1120, 710, "UML sınıf diyagramı")
     f.table(40,65,310,"User",["Id, AdSoyad","KullaniciAdi, Eposta","SifreHash, Rol"])
     f.table(20,270,310,"Ogrenci",["OgrenciNo, TcKimlikNo","Bolum, Uyruk","DogumTarihi, TelefonNo","IkametgahAdresi"])
     f.table(355,270,250,"Yonetici",["YoneticiUnvani"])
@@ -104,13 +104,13 @@ def classes():
     f.table(375,495,245,"StudentImportResult",["− _errors, _accounts","+ TotalRows, ValidRows","+ AddValidRow(), AddError()"])
     f.line([(635,560),(620,560)],"arrow",True)
     f.line([(175,400),(175,495)],dashed=True); f.text(185,454,"OgrenciId",size=12)
-    f.table(660,65,340,"«interface» IStudentImportParser",["CanParse(extension): bool","Parse(stream): rows"])
-    f.table(635,270,190,"CsvStudentImportParser",["CanParse, Parse"])
-    f.table(835,270,190,"ExcelStudentImportParser",["CanParse, Parse"])
-    f.line([(730,270),(730,218),(785,218),(785,148)],"triangle",True)
-    f.line([(930,270),(930,218),(875,218),(875,148)],"triangle",True)
-    f.table(635,495,390,"StudentImportService",["ImportAsync(...)","IStudentImportParser koleksiyonu"])
-    f.line([(830,495),(830,440),(1010,440),(1010,168),(1000,168)],"arrow",True)
+    f.table(700,65,400,"«interface» IStudentImportParser",["CanParse(extension): bool","Parse(stream): rows"])
+    f.table(635,270,225,"CsvStudentImportParser",["CanParse, Parse"])
+    f.table(875,270,235,"ExcelStudentImportParser",["CanParse, Parse"])
+    f.line([(745,270),(745,218),(785,218),(785,148)],"triangle",True)
+    f.line([(990,270),(990,218),(950,218),(950,148)],"triangle",True)
+    f.table(635,495,430,"StudentImportService",["ImportAsync(...)","IStudentImportParser koleksiyonu"])
+    f.line([(650,495),(620,495),(620,190),(710,190),(710,148)],"arrow",True)
     f.save("03-siniflar.svg")
 
 
