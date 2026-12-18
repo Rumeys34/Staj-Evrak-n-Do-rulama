@@ -6,62 +6,54 @@ endobj
 << /Type /Pages /Kids [3 0 R] /Count 1 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
 endobj
 4 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 5 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
-endobj
-6 0 obj
-<< /Length 1625 >>
+<< /Length 958 >>
 stream
-0.96 0.97 0.99 rg 0 770 612 72 re f
-0.12 0.21 0.37 rg
-BT /F2 20 Tf 42 807 Td (EK-16 | STAJ BELGESI TESTI) Tj ET
-BT /F1 10 Tf 42 784 Td (TEST VERISI - Resmi belge degildir) Tj ET
-0.89 0.93 0.98 rg 42 735 528 20 re f
-0.12 0.21 0.37 rg
-BT /F2 12 Tf 50 741 Td (1. Ogrenci bilgileri) Tj ET
-BT /F1 11 Tf 50 710 Td (Deneme Ogrenci Bir) Tj ET
-BT /F1 11 Tf 50 688 Td (OGRENCI NO TEST001) Tj ET
-BT /F1 11 Tf 50 666 Td (TC KIMLIK NO 10000000146) Tj ET
-BT /F1 11 Tf 50 644 Td (deneme1@example.com) Tj ET
-BT /F1 11 Tf 50 622 Td (TELEFON +90 555 000 00 01) Tj ET
-BT /F1 11 Tf 50 600 Td (IKAMETGAH ADRESI Deneme Mah Cadde No 1 Daire 1 Izmit/Kocaeli) Tj ET
-BT /F1 11 Tf 50 578 Td (SAGLIK YARDIM STATUSU 1) Tj ET
-BT /F1 11 Tf 50 556 Td (Bolum: Yazilim Muhendisligi) Tj ET
-0.89 0.93 0.98 rg 42 515 528 20 re f
-0.12 0.21 0.37 rg
-BT /F2 12 Tf 50 521 Td (2. Staj bilgileri) Tj ET
-BT /F1 11 Tf 50 490 Td (2026-2027 Bahar) Tj ET
-BT /F1 11 Tf 50 468 Td (STAJ BASLANGIC TARIHI 08.02.2027) Tj ET
-BT /F1 11 Tf 50 446 Td (STAJ BITIS TARIHI 12.02.2027) Tj ET
-BT /F1 11 Tf 50 424 Td (STAJ GUN SAYISI 5) Tj ET
-0.89 0.93 0.98 rg 42 376 528 20 re f
-0.12 0.21 0.37 rg
-BT /F2 12 Tf 50 382 Td (3. Isveren bilgileri) Tj ET
-BT /F1 11 Tf 50 351 Td (Firma: Deneme Teknoloji) Tj ET
-BT /F1 11 Tf 50 329 Td (Muhendis: Deneme Muhendis) Tj ET
-BT /F1 11 Tf 50 307 Td (MUHENDIS SAYISI 5) Tj ET
-BT /F1 11 Tf 50 285 Td (employer@example.org) Tj ET
-BT /F1 11 Tf 50 263 Td (TELEFON +90 555 444 55 66) Tj ET
-BT /F1 11 Tf 50 241 Td (Imza ve kase: yonetici gorsel kontrolu icin test) Tj ET
-BT /F1 10 Tf 42 151 Td (Ogrenci ve staj danismani onay alanlari bos birakilmistir.) Tj ET
+BT /F1 12 Tf 16 TL 50 780 Td
+(EK-16 | STAJ BELGESI TESTI) Tj T*
+(TEST VERISI - Resmi belge degildir) Tj T*
+(1. Ogrenci bilgileri) Tj T*
+(Deneme Ogrenci Bir) Tj T*
+(OGRENCI NO TEST001) Tj T*
+(TC KIMLIK NO 10000000146) Tj T*
+(deneme1@example.com) Tj T*
+(TELEFON +90 555 000 00 01) Tj T*
+(IKAMETGAH ADRESI Deneme Mah Cadde No 1 Daire 1 Izmit/Kocaeli) Tj T*
+(SAGLIK YARDIM STATUSU 1) Tj T*
+(Bolum: Yazilim Muhendisligi) Tj T*
+(2. Staj bilgileri) Tj T*
+(2026-2027 Bahar) Tj T*
+(STAJ BASLANGIC TARIHI 08.02.2027) Tj T*
+(STAJ BITIS TARIHI 12.02.2027) Tj T*
+(STAJ GUN SAYISI 5) Tj T*
+(3. Isveren bilgileri) Tj T*
+(Firma: Deneme Teknoloji) Tj T*
+(Muhendis: Deneme Muhendis) Tj T*
+(Isveren Ad Soyad Deneme Muhendis) Tj T*
+(Isveren Unvan Muhendis) Tj T*
+(MUHENDIS SAYISI 5) Tj T*
+(employer@example.org) Tj T*
+(TELEFON +90 555 444 55 66) Tj T*
+(Imza ve kase: yonetici gorsel kontrolu icin test) Tj T*
+(Ogrenci ve staj danismani onay alanlari bos birakilmistir.) Tj T*
+ET
 endstream
 endobj
 xref
-0 7
+0 6
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
 0000000115 00000 n 
-0000000251 00000 n 
-0000000321 00000 n 
-0000000396 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
 trailer
-<< /Size 7 /Root 1 0 R >>
+<< /Size 6 /Root 1 0 R >>
 startxref
-2073
+1320
 %%EOF

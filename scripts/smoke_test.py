@@ -132,6 +132,21 @@ def main():
             time.sleep(1)
         else:
             raise AssertionError("Sample PDF processing timed out")
+        scanned_pdf = sample.with_name("ek16-taranmis-test.pdf")
+        status, _ = multipart(sample_student, "/Ogrenci/Ek16Yukle", {
+            "__RequestVerificationToken": token(upload_page), "gunler": [1, 2, 3, 4, 5]
+        }, "dosya", scanned_pdf.name, scanned_pdf.read_bytes())
+        assert status == 302, ("scanned upload", status)
+        for _ in range(60):
+            _, upload_page = request(sample_student, "/Ogrenci/Ek16Yukle")
+            if "Otomatik metin kontrolleri başarılı" in upload_page:
+                break
+            if "Hatalı/Eksik" in upload_page:
+                report = re.search(r'style="white-space: pre-line;">(.*?)</div>', upload_page, re.S)
+                raise AssertionError("Scanned PDF failed: " + (report.group(1).strip() if report else "missing"))
+            time.sleep(1)
+        else:
+            raise AssertionError("Scanned PDF processing timed out")
     suffix = secrets.token_hex(4)
     first = [int(c) for c in str(100000000 + secrets.randbelow(899999999))]
     tenth = ((sum(first[::2]) * 7 - sum(first[1::2])) % 10)
@@ -170,15 +185,41 @@ def main():
     monday += datetime.timedelta(days=(-monday.weekday()) % 7)
     friday = monday + datetime.timedelta(days=4)
     pdf = text_pdf([
-        "Test Ogrenci", f"OGRENCI NO S{suffix}", f"TC KIMLIK NO {identity}",
+        "AD SOYAD Test Ogrenci", f"OGRENCI NO S{suffix}", f"TC KIMLIK NO {identity}",
         f"test{suffix}@example.com", "TELEFON +90 555 111 22 33",
         "IKAMETGAH ADRESI Merkez Mah Cadde No 1 Daire 2 Izmit/Kocaeli",
         "SAGLIK YARDIM STATUSU 1", f"{monday.year - 1}-{monday.year} Bahar",
         "STAJ BASLANGIC TARIHI " + monday.strftime("%d.%m.%Y"),
         "STAJ BITIS TARIHI " + friday.strftime("%d.%m.%Y"),
         "STAJ GUN SAYISI 5", "MUHENDIS SAYISI 5",
-        "Employer contact employer@example.org +90 555 444 55 66"
+        "3. Isveren bilgileri", "Isveren Ad Soyad Deneme Muhendis",
+        "Isveren Unvan Muhendis", "Employer contact employer@example.org +90 555 444 55 66"
     ])
+    hatali_pdf = text_pdf([
+        "AD SOYAD Baska Kisi", "NOT Test Ogrenci",
+        f"OGRENCI NO S{suffix}", f"TC KIMLIK NO {identity}",
+        f"test{suffix}@example.com", "TELEFON +90 555 111 22 33",
+        "IKAMETGAH ADRESI Merkez Mah Cadde No 1 Daire 2 Izmit/Kocaeli",
+        f"{monday.year - 1}-{monday.year} Guz",
+        "STAJ BASLANGIC TARIHI " + monday.strftime("%d.%m.%Y"),
+        "STAJ BITIS TARIHI " + friday.strftime("%d.%m.%Y"),
+        "STAJ GUN SAYISI 5", "MUHENDIS SAYISI 5",
+        "3. Isveren bilgileri", "Isveren Ad Soyad Deneme Muhendis",
+        "Isveren Unvan Muhendis", "Employer contact employer@example.org +90 555 444 55 66"
+    ])
+    status, _ = multipart(student, "/Ogrenci/Ek16Yukle", {
+        "__RequestVerificationToken": token(page), "gunler": [1, 2, 3, 4, 5]
+    }, "dosya", "wrong-fields.pdf", hatali_pdf)
+    assert status == 302
+    for _ in range(30):
+        _, page = request(student, "/Ogrenci/Ek16Yukle")
+        if "Hatalı/Eksik" in page:
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("Incorrect fields and semester were not rejected")
+    assert "yarıyılı ile uyumlu değil" in page
+    assert "Ad Soyad bulunamadı veya eşleşmiyor" in page
     status, _ = multipart(student, "/Ogrenci/Ek16Yukle", {
         "__RequestVerificationToken": token(page), "gunler": [1, 2, 3, 4, 5]
     }, "dosya", "sample.pdf", pdf)
@@ -202,7 +243,7 @@ def main():
     })
     assert status == 302, ("password change", status)
     login(student, "test" + suffix, "NewTestPassword!2026")
-    print("PASS: login, roles, import, invalid/valid PDF, password change")
+    print("PASS: login, roles, import, text/scanned PDF, invalid fields, password change")
 
 
 if __name__ == "__main__":

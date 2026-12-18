@@ -97,8 +97,14 @@ namespace StajEvrakDogrulama.Services
             if (!Regex.IsMatch(a, @"mah|mh\.")) eksik.Add("mahalle");
             if (!Regex.IsMatch(a, @"cad|sok|sk\.|cd\.|bulvar|bulv")) eksik.Add("cadde/sokak");
             if (!Regex.IsMatch(a, @"no\s*[:.]?\s*\d+")) eksik.Add("bina no");
-            if (!Regex.IsMatch(a, @"daire|d\s*[:.]\s*\d+")) eksik.Add("daire no");
+            if (!Regex.IsMatch(a, @"(?:daire(?:\s*no)?|d\s*[:.])\s*[:.]?\s*\d+")) eksik.Add("daire no");
             if (!Regex.IsMatch(a, @"[a-z]+\s*/\s*[a-z]+\s*$")) eksik.Add("ilçe/il");
+
+            var siralar = new[] { @"mah|mh\.", @"cad|sok|sk\.|cd\.|bulvar|bulv",
+                @"no\s*[:.]?\s*\d+", @"(?:daire(?:\s*no)?|d\s*[:.])\s*[:.]?\s*\d+", @"[a-z]+\s*/\s*[a-z]+\s*$" }
+                .Select(p => Regex.Match(a, p)).ToArray();
+            if (eksik.Count == 0 && siralar.Zip(siralar.Skip(1), (onceki, sonraki) => onceki.Index < sonraki.Index).Any(uygun => !uygun))
+                eksik.Add("alan sırası");
 
             return eksik.Count == 0
                 ? (true, "Adres tam görünüyor (mahalle, cadde/sokak, bina no, daire no, ilçe/il).")
