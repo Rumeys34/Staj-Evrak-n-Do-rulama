@@ -205,7 +205,7 @@ namespace StajEvrakDogrulama.Services
 
             var pdfAdSoyad =
                 DegeriBul(
-                    metin,
+                    hamMetin,
                     ogrenci.AdSoyad,
                     "ADISOYADI",
                     "ADSOYAD",
@@ -229,7 +229,7 @@ namespace StajEvrakDogrulama.Services
 
             var pdfOgrenciNo =
                 DegeriBul(
-                    metin,
+                    hamMetin,
                     ogrenci.OgrenciNo,
                     "OGRENCINUMARASI",
                     "OGRENCINO",
@@ -257,7 +257,7 @@ namespace StajEvrakDogrulama.Services
 
             var pdfTc =
                 DegeriBul(
-                    metin,
+                    hamMetin,
                     ogrenci.TcKimlikNo,
                     "TCKIMLIKNO",
                     "TCKIMLIKNUMARASI",
@@ -483,12 +483,19 @@ namespace StajEvrakDogrulama.Services
                         baslangicTarihi >= new DateTime(y1, 9, 1) &&
                         bitisTarihi <= new DateTime(y2, 8, 31);
 
-                    ogretimYiliUygun = ardisik && tarihlerYilIcinde;
+                    // Dönem sınırları Eylül–Ocak ve Şubat–Ağustos olarak kabul edilir.
+                    var bahar = yariyilEslesme.Groups["donem"].Value.Equals("Bahar", StringComparison.OrdinalIgnoreCase);
+                    var donemBaslangici = bahar ? new DateTime(y2, 2, 1) : new DateTime(y1, 9, 1);
+                    var donemBitisi = bahar ? new DateTime(y2, 8, 31) : new DateTime(y2, 1, 31);
+                    var donemUygun = baslangicTarihi >= donemBaslangici && bitisTarihi <= donemBitisi;
+                    ogretimYiliUygun = ardisik && tarihlerYilIcinde && donemUygun;
 
                     if (!ardisik)
                         rapor.Add($"Öğretim yılı ardışık yıllardan oluşmuyor: {y1}-{y2}.");
                     else if (!tarihlerYilIcinde)
                         rapor.Add($"Staj tarihleri {y1}-{y2} öğretim yılı ile uyumlu değil.");
+                    else if (!donemUygun)
+                        rapor.Add($"Staj tarihleri {yariyilEslesme.Groups["donem"].Value} yarıyılı ile uyumlu değil.");
                     else
                         rapor.Add($"Öğretim yılı / yarıyıl tutarlı: {y1}-{y2} {yariyilEslesme.Groups["donem"].Value}");
                 }
@@ -569,10 +576,10 @@ namespace StajEvrakDogrulama.Services
             belge.StajGunKontrolu = gunSayisiGecerli && gunKarsilastirmaUygun;
 
             // Mühendis sayısı
-            var muhendisMetni = EtiketSonrasiRegex(
-                metin,
-                new[] { "MUHENDISSAYISI", "CALISANMUHENDISSAYISI" },
-                @"^\d{1,3}");
+            var muhendisEslesme = Regex.Match(hamMetin,
+                @"MUHEND[İIıi]S\s*SAY[İIıi]S[İIıi]\s*[:.-]?\s*(\d{1,3})(?!\d)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var muhendisMetni = muhendisEslesme.Success ? muhendisEslesme.Groups[1].Value : string.Empty;
 
             var muhendisSayisiBulundu = int.TryParse(muhendisMetni, out var muhendisSayisi);
             var muhendisUygun = false;
@@ -599,11 +606,13 @@ namespace StajEvrakDogrulama.Services
             // 15. İMZA
             // =====================================================
 
+            var gorsel = belge.DosyaTuru.ToLowerInvariant() is ".pdf" or ".jpg" or ".jpeg" or ".png"
+                ? Ek16GorselAlanKontrolu.KontrolEt(fizikselYol, belge.DosyaTuru)
+                : belge.DosyaTuru.Equals(".docx", StringComparison.OrdinalIgnoreCase)
+                    ? Ek16DocxOkuyucu.GorseliKontrolEt(fizikselYol)
+                    : new Ek16GorselAlanKontrolu.Sonuc(null, null, "Word belgesinde imza ve kaşe için görsel kontrol gerekli.");
             belge.ImzaKontrolu = false;
-
-            rapor.Add(
-                "İmza alanı otomatik olarak doğrulanamadı. " +
-                "Görsel kontrol gerekli.");
+            rapor.Add(gorsel.Mesaj);
 
             // =====================================================
             // 16. KAŞE
@@ -611,9 +620,10 @@ namespace StajEvrakDogrulama.Services
 
             belge.KaseKontrolu = false;
 
-            rapor.Add(
-                "Kaşe alanı otomatik olarak doğrulanamadı. " +
-                "Görsel kontrol gerekli.");
+            if (gorsel.ImzaVar == false || gorsel.KaseVar == false)
+            {
+                rapor.Add("İşaretlenmiş imza veya kaşe alanı boş görünüyor. Belge düzeltilmelidir.");
+            }
 
             // =====================================================
             // 16.1 ONAY ALANLARI (Doküman 6.4)
@@ -649,18 +659,19 @@ namespace StajEvrakDogrulama.Services
                     .Where(t => !TelefonEslesiyorMu(t, ogrenci.TelefonNo))
                     .ToList();
 
-            if (string.IsNullOrWhiteSpace(isverenEposta) || telefonlar.Count == 0)
+            var isverenAlanlari = IsverenMetinAlanlariDoluMu(hamMetin);
+            if (string.IsNullOrWhiteSpace(isverenEposta) || telefonlar.Count == 0 || !isverenAlanlari)
             {
                 onayAlanlariUygun = false;
                 rapor.Add(
-                    "İşveren bölümü eksik görünüyor (işveren e-posta ve/veya telefon bulunamadı). " +
+                    "İşveren bölümü eksik görünüyor (ad soyad, görev/ünvan, e-posta veya telefon okunamadı). " +
                     "Ad soyad, görev/ünvan, imza ve kaşe de dolu olmalıdır.");
             }
             else
             {
                 rapor.Add(
                     $"İşveren bölümünde e-posta ({isverenEposta}) ve telefon bulundu. " +
-                    "Ad soyad, görev/ünvan, imza ve kaşe yönetici tarafından görsel kontrol edilecek.");
+                    "İmza ve kaşenin geçerliliği yönetici tarafından görsel kontrol edilecek.");
             }
 
             // =====================================================
@@ -677,7 +688,8 @@ namespace StajEvrakDogrulama.Services
                 tarihlerGecerli &&
                 gunSayisiGecerli &&
                 muhendisUygun &&
-                onayAlanlariUygun;
+                onayAlanlariUygun &&
+                gorsel.ImzaVar != false && gorsel.KaseVar != false;
 
             /*
              * Burada adres PDF'de gerçekten boşsa,
@@ -743,18 +755,9 @@ namespace StajEvrakDogrulama.Services
 
             using var document = PdfDocument.Open(dosyaYolu);
 
-            foreach (var sayfa in document.GetPages())
-            {
-                sb.AppendLine(ContentOrderTextExtractor.GetText(sayfa));
-            }
-
-            var pdfMetni = sb.ToString();
-
-            // PDF'de seçilebilir metin varsa mevcut sonucu kullan.
-            if (!string.IsNullOrWhiteSpace(pdfMetni))
-            {
-                return pdfMetni;
-            }
+            var sayfaMetinleri = document.GetPages().Select(p => ContentOrderTextExtractor.GetText(p)).ToArray();
+            if (sayfaMetinleri.All(t => !string.IsNullOrWhiteSpace(t)))
+                return string.Join(Environment.NewLine, sayfaMetinleri);
 
             // Metin yoksa taranmış PDF sayfalarını OCR ile oku.
             var tessdataYolu = Path.Combine(
@@ -763,7 +766,7 @@ namespace StajEvrakDogrulama.Services
 
             using var engine = new Engine(
                 tessdataYolu,
-                Language.Turkish,
+                "tur+eng",
                 EngineMode.Default);
 
             using var pdfStream = File.OpenRead(dosyaYolu);
@@ -772,6 +775,11 @@ namespace StajEvrakDogrulama.Services
 
             for (var sayfaNo = 0; sayfaNo < document.NumberOfPages; sayfaNo++)
             {
+                if (!string.IsNullOrWhiteSpace(sayfaMetinleri[sayfaNo]))
+                {
+                    sb.AppendLine(sayfaMetinleri[sayfaNo]);
+                    continue;
+                }
                 var geciciResimYolu = Path.Combine(
                     Path.GetTempPath(),
                     $"{Guid.NewGuid():N}.png");
@@ -789,7 +797,8 @@ namespace StajEvrakDogrulama.Services
                     PDFtoImage.Conversion.SavePng(
                     imageFilename: geciciResimYolu,
                     pdfStream: pdfStream,
-                    page: sayfaNo);
+                    page: sayfaNo,
+                    options: new PDFtoImage.RenderOptions(Dpi: 300));
 
                     using var image =
                         TesseractOCR.Pix.Image.LoadFromFile(geciciResimYolu);
@@ -816,8 +825,7 @@ namespace StajEvrakDogrulama.Services
             using var document = WordprocessingDocument.Open(dosyaYolu, false);
 
             var body = document.MainDocumentPart?.Document?.Body;
-            return body == null ? string.Empty : string.Join(Environment.NewLine,
-                body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().Select(p => p.InnerText));
+            return body == null ? string.Empty : Ek16DocxOkuyucu.MetniOku(body);
         }
 
         private static async Task<string> DocMetniniOkuAsync(string dosyaYolu)
@@ -882,7 +890,7 @@ namespace StajEvrakDogrulama.Services
 
             using var engine = new Engine(
                   tessdataYolu,
-                  Language.Turkish,
+                  "tur+eng",
                   EngineMode.Default);
 
             using var image =
@@ -926,38 +934,35 @@ namespace StajEvrakDogrulama.Services
         // GENEL DEĞER BUL
         // =========================================================
 
-        private static string DegeriBul(
-            string metin,
-            string veritabaniDegeri,
-            params string[] etiketler)
+        private static string DegeriBul(string hamMetin, string veritabaniDegeri, params string[] etiketler)
         {
-            if (string.IsNullOrWhiteSpace(metin) ||
-                string.IsNullOrWhiteSpace(veritabaniDegeri))
-            {
+            if (string.IsNullOrWhiteSpace(hamMetin) || string.IsNullOrWhiteSpace(veritabaniDegeri))
                 return string.Empty;
-            }
 
-            // Önce veritabanındaki gerçek değeri PDF'nin
-            // herhangi bir yerinde arıyoruz.
-            var dbDegeri =
-                KarsilastirmaMetni(
-                    veritabaniDegeri);
-
-            if (!string.IsNullOrWhiteSpace(dbDegeri) &&
-                metin.Contains(
-                    dbDegeri,
-                    StringComparison.OrdinalIgnoreCase))
+            var satirlar = hamMetin.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(KarsilastirmaMetni).Where(s => s.Length > 0).ToArray();
+            var dbDegeri = KarsilastirmaMetni(veritabaniDegeri);
+            var etiketVar = false;
+            foreach (var etiket in etiketler.Select(KarsilastirmaMetni).OrderByDescending(e => e.Length))
             {
-                return veritabaniDegeri;
+                for (var i = 0; i < satirlar.Length; i++)
+                {
+                    if (!satirlar[i].StartsWith(etiket, StringComparison.Ordinal)) continue;
+                    etiketVar = true;
+                    var deger = satirlar[i][etiket.Length..];
+                    if (deger.Length == 0 && i + 1 < satirlar.Length) deger = satirlar[i + 1];
+                    if (deger == dbDegeri) return veritabaniDegeri;
+                }
             }
-            
-
+            // Bazı şablonlarda ad, öğrenci başlığının altında tek satırda bulunur.
+            if (!etiketVar && etiketler.Contains("ADSOYAD"))
+            {
+                var baslik = Array.FindIndex(satirlar, s => s.Contains("OGRENCIBILGILERI", StringComparison.Ordinal));
+                if (baslik >= 0 && baslik + 1 < satirlar.Length && satirlar[baslik + 1] == dbDegeri)
+                    return veritabaniDegeri;
+            }
             return string.Empty;
         }
-
-        // =========================================================
-        // İKİ ETİKET ARASINDAKİ ALANI BUL
-        // =========================================================
 
         private static string AlanArasindanDegerBul(
             string metin,
@@ -1145,6 +1150,42 @@ namespace StajEvrakDogrulama.Services
             return string.IsNullOrWhiteSpace(ham) ? normalAdres : ham;
         }
 
+        private static bool IsverenMetinAlanlariDoluMu(string hamMetin)
+        {
+            var satirlar = hamMetin.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(KarsilastirmaMetni).Where(s => s.Length > 0).ToArray();
+            var bolum = Array.FindIndex(satirlar, s => s.Contains("ISVERENBILGILERI", StringComparison.Ordinal)
+                || s.Contains("ISYERIBILGILERI", StringComparison.Ordinal)
+                || s.Contains("STAJYAPILANYERIN", StringComparison.Ordinal)
+                || s == "EMPLOYER");
+            var adlar = new[] { "ISVERENADSOYAD", "YETKILIADSOYAD", "MUHENDISADSOYAD" };
+            var unvanlar = new[] { "ISVERENUNVAN", "YETKILIUNVAN", "MUHENDISUNVANI", "GOREVUNVAN", "GOREVI" };
+            if (bolum >= 0)
+            {
+                adlar = [.. adlar, "ADSOYAD", "ADISOYADI"];
+                unvanlar = [.. unvanlar, "UNVAN", "GOREV"];
+            }
+            bool Dolu(string[] etiketler)
+            {
+                for (var i = Math.Max(0, bolum + 1); i < satirlar.Length; i++)
+                foreach (var etiket in etiketler.OrderByDescending(e => e.Length))
+                {
+                    if (!satirlar[i].StartsWith(etiket, StringComparison.Ordinal)) continue;
+                    var deger = satirlar[i][etiket.Length..];
+                    if (deger.Length == 0 && i + 1 < satirlar.Length)
+                    {
+                        deger = satirlar[i + 1];
+                        if (etiketler.Any(e => deger.StartsWith(e, StringComparison.Ordinal)) ||
+                            new[] { "IMZA", "KASE", "TELEFON", "EPOSTA", "FIRMA", "GOREV", "UNVAN" }
+                                .Any(e => deger.StartsWith(e, StringComparison.Ordinal))) continue;
+                    }
+                    if (deger.Length >= 2 && deger.Any(char.IsLetter)) return true;
+                }
+                return false;
+            }
+            return Dolu(adlar) && Dolu(unvanlar);
+        }
+
         // "ARZ EDERİM" sonrasındaki imza/tarih/ad satırlarında etiketler dışında yazı var mı?
         private static bool OnayAlaniDoluMu(string hamMetin)
         {
@@ -1293,8 +1334,8 @@ namespace StajEvrakDogrulama.Services
         {
             // Satır sonunu koruyarak sonraki bölüm numarasının sayıya eklenmesini önle.
             var satir = Regex.Match(hamMetin,
-                @"STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                @"^[ \t]*STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline);
             if (satir.Success) return satir.Groups[1].Value;
             /*
              * PDF'deki gerçek metin:

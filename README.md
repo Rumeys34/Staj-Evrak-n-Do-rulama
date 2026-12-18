@@ -20,9 +20,9 @@ Yönetici panelinden CSV veya XLSX öğrenci listesi yüklenebilir. Yeni hesapla
 
 ## Belge işleme
 
-- PDF, DOCX ve görüntüler desteklenir. Taranmış PDF ve görüntüler için Türkçe Tesseract verisi projeye dahildir.
+- PDF, DOCX ve görüntüler desteklenir. Taranmış PDF ve görüntüler için Türkçe ve İngilizce Tesseract verileri projeye dahildir.
 - Eski DOC dosyaları için LibreOffice gerekir. `soffice` PATH üzerinde değilse `STAJ_SOFFICE` ortam değişkenine çalıştırılabilir dosyanın tam yolunu verin.
-- Belge kontrolü arka planda yapılır. Öğrenci sonuç sayfasını yenileyerek durumu görebilir. İmza ve kaşe görsel olarak yönetici tarafından kontrol edilir.
+- Belge kontrolü arka planda yapılır. Öğrenci sonuç sayfasını yenileyerek durumu görebilir. İmza ve kaşe için şablona göre isteğe bağlı boş alan kontrolü ve yönetici incelemesi bulunur. [Şablon ayarları](docs/gorsel-kontrol.md)
 - Google Form bağlantısı herkese açık olmalıdır. Form alanlarının başlıkları uygulamadaki eşleştirmelerle uyumlu olmalıdır. Gerçek veri göndermeden önce kendi test formunuzla doğrulayın.
 - Ek-17 çıktısı `Templates/Ek17.xlsx` şablonundan üretilir.
 
@@ -39,3 +39,7 @@ dotnet build
 ```
 
 `scripts/smoke_test.py` giriş, rol ayrımı, öğrenci aktarımı ve geçersiz belge yüklemesini kontrol eder. Test kayıt oluşturur. Yalnızca ayrı bir test veritabanıyla çalıştırın. Uygulama `http://127.0.0.1:5187` adresinde çalışırken aynı yönetici şifresini içeren `STAJ_ADMIN_PASSWORD` ile `python scripts/smoke_test.py` komutunu çalıştırın. Farklı adres için `STAJ_TEST_URL` kullanılabilir.
+
+[Rapor diyagramları](docs/diagrams/README.md) ve [teslim kontrol listesi](docs/teslim-kontrol.md) ayrıca hazırlanmıştır.
+
+Ek-16 Word tablo düzenini sınamak için ayrı test veritabanında çalışan uygulamaya karşı `python scripts/test_ek16_docx.py <boş-ek16.docx>` komutunu kullanın. Test, örnek öğrenci hesapları ve kurmaca doldurulmuş kopyalar oluşturur. Gerçek imza veya kaşe doğrulaması yapmaz.
