@@ -1,0 +1,4 @@
+AdSoyad,KullaniciAdi,Eposta,TcKimlikNo,OgrenciNo,Bolum,TelefonNo,IkametgahAdresi,DogumTarihi,TeslimYili,OncekiStajGunSayisi,Uyruk,SaglikYardimiDurumu
+Deneme Ogrenci Bir,denemeogrenci1,deneme1@example.com,10000000146,TEST001,Yazilim Muhendisligi,+90 555 000 00 01,Deneme Mah Cadde No 1 Daire 1 Izmit/Kocaeli,01.01.2004,2026-2027,0,TC,1
+Deneme Ogrenci Iki,denemeogrenci2,deneme2@example.com,10000000214,TEST002,Yazilim Muhendisligi,+90 555 000 00 02,Deneme Mah Cadde No 2 Daire 2 Izmit/Kocaeli,02.02.2004,2026-2027,0,TC,1
+Deneme Ogrenci Uc,denemeogrenci3,deneme3@example.com,10000000382,TEST003,Yazilim Muhendisligi,+90 555 000 00 03,Deneme Mah Cadde No 3 Daire 3 Izmit/Kocaeli,03.03.2004,2026-2027,0,TC,1
