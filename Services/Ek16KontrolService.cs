@@ -608,7 +608,9 @@ namespace StajEvrakDogrulama.Services
 
             var gorsel = belge.DosyaTuru.ToLowerInvariant() is ".pdf" or ".jpg" or ".jpeg" or ".png"
                 ? Ek16GorselAlanKontrolu.KontrolEt(fizikselYol, belge.DosyaTuru)
-                : new Ek16GorselAlanKontrolu.Sonuc(null, null, "Word belgesinde imza ve kaşe için görsel kontrol gerekli.");
+                : belge.DosyaTuru.Equals(".docx", StringComparison.OrdinalIgnoreCase)
+                    ? Ek16DocxOkuyucu.GorseliKontrolEt(fizikselYol)
+                    : new Ek16GorselAlanKontrolu.Sonuc(null, null, "Word belgesinde imza ve kaşe için görsel kontrol gerekli.");
             belge.ImzaKontrolu = false;
             rapor.Add(gorsel.Mesaj);
 
@@ -823,8 +825,7 @@ namespace StajEvrakDogrulama.Services
             using var document = WordprocessingDocument.Open(dosyaYolu, false);
 
             var body = document.MainDocumentPart?.Document?.Body;
-            return body == null ? string.Empty : string.Join(Environment.NewLine,
-                body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().Select(p => p.InnerText));
+            return body == null ? string.Empty : Ek16DocxOkuyucu.MetniOku(body);
         }
 
         private static async Task<string> DocMetniniOkuAsync(string dosyaYolu)
@@ -1333,8 +1334,8 @@ namespace StajEvrakDogrulama.Services
         {
             // Satır sonunu koruyarak sonraki bölüm numarasının sayıya eklenmesini önle.
             var satir = Regex.Match(hamMetin,
-                @"STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                @"^[ \t]*STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline);
             if (satir.Success) return satir.Groups[1].Value;
             /*
              * PDF'deki gerçek metin:

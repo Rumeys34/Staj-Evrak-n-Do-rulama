@@ -1,6 +1,8 @@
 # Ek-16 görsel alan kontrolü
 
-PDF ve görüntülerde imza ve kaşe alanlarına eklenen koyu işaretler, boş resmi şablonla karşılaştırılabilir. Bu yöntem işaretin gerçekliğini doğrulamaz. Yönetici görsel incelemeyi sürdürmelidir. Word belgelerinde görsel alan kontrolü yöneticiye bırakılır.
+PDF ve görüntülerde imza ve kaşe alanlarına eklenen koyu işaretler, boş resmi şablonla karşılaştırılabilir. Bu yöntem işaretin gerçekliğini doğrulamaz. Yönetici görsel incelemeyi sürdürmelidir.
+
+Desteklenen DOCX tablo düzeninde imza/kaşe hücresindeki gömülü görseller aranır. Hücre boşsa belge reddedilir. Bir görselin bulunması imza ve kaşenin ikisinin de mevcut veya geçerli olduğunu kanıtlamaz. Diğer Word düzenlerinde yönetici kontrolü gerekir.
 
 ## Şablonu yapılandırma
 

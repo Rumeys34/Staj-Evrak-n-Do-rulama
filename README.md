@@ -41,3 +41,5 @@ dotnet build
 `scripts/smoke_test.py` giriş, rol ayrımı, öğrenci aktarımı ve geçersiz belge yüklemesini kontrol eder. Test kayıt oluşturur. Yalnızca ayrı bir test veritabanıyla çalıştırın. Uygulama `http://127.0.0.1:5187` adresinde çalışırken aynı yönetici şifresini içeren `STAJ_ADMIN_PASSWORD` ile `python scripts/smoke_test.py` komutunu çalıştırın. Farklı adres için `STAJ_TEST_URL` kullanılabilir.
 
 [Rapor diyagramları](docs/diagrams/README.md) ve [teslim kontrol listesi](docs/teslim-kontrol.md) ayrıca hazırlanmıştır.
+
+Ek-16 Word tablo düzenini sınamak için ayrı test veritabanında çalışan uygulamaya karşı `python scripts/test_ek16_docx.py <boş-ek16.docx>` komutunu kullanın. Test, örnek öğrenci hesapları ve kurmaca doldurulmuş kopyalar oluşturur. Gerçek imza veya kaşe doğrulaması yapmaz.
