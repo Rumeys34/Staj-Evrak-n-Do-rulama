@@ -10,10 +10,11 @@ using StajEvrakDogrulama.Services;
 namespace StajEvrakDogrulama.Controllers
 {
     [Authorize(Roles = "ROLE_STUDENT")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
     public class OgrenciController : Controller
     {
         private readonly VeritabaniBaglami _db;
-        private readonly Ek16KontrolService _kontrolService;
+        private readonly BelgeKontrolKuyrugu _kontrolKuyrugu;
         private readonly IWebHostEnvironment _environment;
         private readonly GoogleFormService _googleForm;
         private readonly BelgeTamamlamaService _tamamlama;
@@ -31,13 +32,13 @@ namespace StajEvrakDogrulama.Controllers
 
         public OgrenciController(
             VeritabaniBaglami db,
-            Ek16KontrolService kontrolService,
+            BelgeKontrolKuyrugu kontrolKuyrugu,
             IWebHostEnvironment environment,
             GoogleFormService googleForm,
             BelgeTamamlamaService tamamlama)
         {
             _db = db;
-            _kontrolService = kontrolService;
+            _kontrolKuyrugu = kontrolKuyrugu;
             _environment = environment;
             _googleForm = googleForm;
             _tamamlama = tamamlama;
@@ -172,20 +173,13 @@ namespace StajEvrakDogrulama.Controllers
                     await SonBelgeyiGetirAsync(userId));
             }
 
-            // wwwroot/uploads/ek16 klasörünü oluştur
-            var webRootPath = _environment.WebRootPath;
-
-            if (string.IsNullOrWhiteSpace(webRootPath))
+            if (dosya.Length > 20 * 1024 * 1024)
             {
-                webRootPath = Path.Combine(
-                    _environment.ContentRootPath,
-                    "wwwroot");
+                ViewBag.Hata = "Dosya 20 MB'dan büyük olamaz.";
+                return View(await SonBelgeyiGetirAsync(userId));
             }
 
-            var uploadsFolder = Path.Combine(
-                webRootPath,
-                "uploads",
-                "ek16");
+            var uploadsFolder = BelgeDosyaDeposu.Klasor(_environment);
 
             Directory.CreateDirectory(uploadsFolder);
 
@@ -232,7 +226,7 @@ namespace StajEvrakDogrulama.Controllers
 
                 DosyaAdi = Path.GetFileName(dosya.FileName),
 
-                DosyaYolu = $"/uploads/ek16/{yeniDosyaAdi}",
+                DosyaYolu = yeniDosyaAdi,
 
                 DosyaTuru = uzanti,
 
@@ -257,7 +251,7 @@ namespace StajEvrakDogrulama.Controllers
             await _db.SaveChangesAsync();
 
             // Kaydedilen belgeyi kontrol servisine gönder
-            await _kontrolService.KontrolEt(belge.Id);
+            _kontrolKuyrugu.Ekle(belge.Id);
 
             TempData["Mesaj"] =
                 "Ek-16 dosyanız başarıyla yüklendi ve kontrol işlemine gönderildi.";
@@ -312,10 +306,12 @@ namespace StajEvrakDogrulama.Controllers
             // Belge zaten onaylıysa form şimdi doldurulur ve belge tamamlanır.
             var sonuc = await _tamamlama.TamamlamayiDeneAsync(belge.Id, ct);
 
-            TempData["Mesaj"] = sonuc.Tamamlandi
-                ? sonuc.Mesaj
-                : "Google Form bağlantısı kaydedildi. " +
-                "Belgeniz onaylandığında form otomatik doldurulacak.";
+            if (sonuc.Tamamlandi)
+                TempData["Mesaj"] = sonuc.Mesaj;
+            else if (belge.Durum == Ek16Belge.DurumOnaylandi)
+                TempData["Popup"] = "Bağlantı kaydedildi ancak form gönderilemedi. " + sonuc.Mesaj;
+            else
+                TempData["Mesaj"] = "Google Form bağlantısı kaydedildi. Belge onaylanınca form gönderilecek.";
 
             return RedirectToAction(nameof(Ek16Yukle));
         }
@@ -359,70 +355,5 @@ namespace StajEvrakDogrulama.Controllers
             return RedirectToAction(nameof(Ek16Yukle));
         }
 
-        // --------------------------------------------------
-        // PDF HAM METİN TESTİ
-        // --------------------------------------------------
-
-        [HttpGet]
-        public async Task<IActionResult> PdfMetinTest()
-        {
-            if (!OgrenciIdAl(out var userId))
-                return Forbid();
-
-            var belge = await _db.Ek16Belgeler
-                .Where(x => x.OgrenciId == userId)
-                .OrderByDescending(x => x.YuklenmeTarihi)
-                .FirstOrDefaultAsync();
-
-            if (belge == null)
-                return Content("Ek-16 belgesi bulunamadı.");
-
-            var webRootPath = _environment.WebRootPath;
-
-            if (string.IsNullOrWhiteSpace(webRootPath))
-            {
-                webRootPath = Path.Combine(
-                    _environment.ContentRootPath,
-                    "wwwroot");
-            }
-
-            var fizikselDosyaYolu = Path.Combine(
-                webRootPath,
-                belge.DosyaYolu
-                    .TrimStart('/')
-                    .Replace(
-                        '/',
-                        Path.DirectorySeparatorChar));
-
-            if (!System.IO.File.Exists(fizikselDosyaYolu))
-            {
-                return Content(
-                    $"PDF bulunamadı:\n{fizikselDosyaYolu}");
-            }
-
-            if (!belge.DosyaTuru.Equals(
-                    ".pdf",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                return Content(
-                    "Ham metin testi yalnızca PDF dosyaları için yapılabilir.");
-            }
-
-            using var document =
-                UglyToad.PdfPig.PdfDocument.Open(
-                    fizikselDosyaYolu);
-
-            var sb =
-                new System.Text.StringBuilder();
-
-            foreach (var sayfa in document.GetPages())
-            {
-                sb.AppendLine("========== SAYFA ==========");
-                sb.AppendLine(sayfa.Text);
-                sb.AppendLine();
-            }
-
-            return Content(sb.ToString());
-        }
     }
 }

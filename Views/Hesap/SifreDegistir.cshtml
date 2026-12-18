@@ -1,0 +1,19 @@
+@model StajEvrakDogrulama.Controllers.SifreDegistirmeModeli
+@{ ViewData["Title"] = "Şifre değiştir"; }
+<h2>Şifre değiştir</h2>
+<form asp-action="SifreDegistir" method="post" class="col-md-6">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="MevcutSifre" class="form-label">Mevcut şifre</label>
+        <input asp-for="MevcutSifre" type="password" autocomplete="current-password" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="YeniSifre" class="form-label">Yeni şifre (en az 12 karakter)</label>
+        <input asp-for="YeniSifre" type="password" autocomplete="new-password" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="YeniSifreTekrar" class="form-label">Yeni şifre tekrar</label>
+        <input asp-for="YeniSifreTekrar" type="password" autocomplete="new-password" class="form-control" />
+    </div>
+    <button type="submit" class="btn btn-primary">Kaydet</button>
+</form>

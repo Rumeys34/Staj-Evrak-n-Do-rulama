@@ -1,5 +1,6 @@
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using StajEvrakDogrulama.Data;
 using StajEvrakDogrulama.Models;
@@ -7,6 +8,7 @@ using StajEvrakDogrulama.Yardimcilar;
 
 namespace StajEvrakDogrulama.Controllers
 {
+    [Authorize(Roles = "ROLE_ADMIN")]
     public class KayitController : Controller
     {
         private readonly VeritabaniBaglami _veritabani;

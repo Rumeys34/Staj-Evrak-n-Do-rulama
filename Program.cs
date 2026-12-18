@@ -1,5 +1,6 @@
 using StajEvrakDogrulama.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using StajEvrakDogrulama.Data;
 using StajEvrakDogrulama.Models;
@@ -7,8 +8,15 @@ using StajEvrakDogrulama.Yardimcilar;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var keyDirectory = Directory.CreateDirectory(
+    Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys"));
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(keyDirectory)
+    .SetApplicationName("StajEvrakDogrulama");
+
 builder.Services.AddDbContext<VeritabaniBaglami>(options =>
-    options.UseSqlite("Data Source=StajEvrakDogrulama.db"));
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? "Data Source=StajEvrakDogrulama.db"));
 
 builder.Services.AddControllersWithViews();
 
@@ -19,12 +27,18 @@ builder.Services.AddScoped<StudentImportService>();
 
 // Ek-16 kontrol servisi
 builder.Services.AddScoped<Ek16KontrolService>();
+builder.Services.AddSingleton<BelgeKontrolKuyrugu>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BelgeKontrolKuyrugu>());
 // Ek-17 üretim 
 builder.Services.AddHttpClient<GoogleFormService>(client =>
 {
     client.DefaultRequestHeaders.UserAgent.ParseAdd(
         "Mozilla/5.0 (compatible; StajEvrakDogrulama/1.0)");
     client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR,tr;q=0.9");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false,
+    UseCookies = false
 });
 builder.Services.AddScoped<BelgeTamamlamaService>();
 builder.Services.AddScoped<Ek17Service>();
@@ -78,12 +92,17 @@ using (var scope = app.Services.CreateScope())
 
     if (!adminExists)
     {
+        var adminPassword = builder.Configuration["STAJ_ADMIN_PASSWORD"];
+        if (string.IsNullOrWhiteSpace(adminPassword) || adminPassword.Length < 12)
+            throw new InvalidOperationException(
+                "İlk yönetici hesabı için STAJ_ADMIN_PASSWORD en az 12 karakter olmalıdır.");
+
         var admin = new User
         {
             AdSoyad = "Sistem Yöneticisi",
             KullaniciAdi = "admin",
             Eposta = "admin@test.com",
-            SifreHash = SifreYardimcisi.SifreyiHashle("Admin123!"),
+            SifreHash = SifreYardimcisi.SifreyiHashle(adminPassword),
             Rol = "ROLE_ADMIN"
         };
 

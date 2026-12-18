@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Microsoft.VisualBasic.FileIO;
 using StajEvrakDogrulama.Models;
 
 namespace StajEvrakDogrulama.Services;
@@ -23,25 +24,25 @@ public sealed class CsvStudentImportParser : IStudentImportParser
 
         var content = reader.ReadToEnd();
 
-        var lines = content
-            .Split(
-                ['\r', '\n'],
-                StringSplitOptions.RemoveEmptyEntries);
-
-        if (lines.Length < 2)
+        if (string.IsNullOrWhiteSpace(content)) return [];
+        var firstLine = content.Split(['\r', '\n'], 2)[0];
+        using var parser = new TextFieldParser(new StringReader(content))
         {
-            return [];
-        }
-
-        var headers = SplitCsvLine(lines[0])
+            TextFieldType = FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true,
+            TrimWhiteSpace = false
+        };
+        parser.SetDelimiters(firstLine.Contains(';') && !firstLine.Contains(',') ? ";" : ",");
+        var headers = (parser.ReadFields() ?? [])
             .Select(header => header.Trim())
             .ToList();
 
         var students = new List<StudentImportRow>();
 
-        for (var i = 1; i < lines.Length; i++)
+        while (!parser.EndOfData)
         {
-            var values = SplitCsvLine(lines[i]);
+            var lineNumber = (int)parser.LineNumber;
+            var values = (parser.ReadFields() ?? []).ToList();
 
             string GetValue(string columnName)
             {
@@ -93,7 +94,7 @@ public sealed class CsvStudentImportParser : IStudentImportParser
             students.Add(
                 new StudentImportRow
                 {
-                    RowNumber = i + 1,
+                        RowNumber = lineNumber,
 
                     AdSoyad =
                         GetValue("AdSoyad"),

@@ -24,3 +24,6 @@ appsettings.Development.json
 
 # Öğrenci belgeleri ve yüklenen dosyalar
 wwwroot/uploads/
+App_Data/
+__pycache__/
+*.pyc

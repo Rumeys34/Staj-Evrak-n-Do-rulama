@@ -73,6 +73,7 @@ public sealed class StudentImportService
             ex is InvalidDataException
             or IOException
             or FormatException
+            or Microsoft.VisualBasic.FileIO.MalformedLineException
             or ArgumentException)
         {
             result.AddError(
@@ -159,13 +160,16 @@ public sealed class StudentImportService
                 row.TcKimlikNo?.Trim() ?? "";
 
             if (tc.Length != 11 ||
-                !tc.All(char.IsDigit))
+                !tc.All(c => c is >= '0' and <= '9'))
             {
                 rowErrors.Add(
                     "TcKimlikNo 11 rakam olmalıdır.");
             }
             else
             {
+                var kimlik = AlanFormatKontrolleri.KimlikNo(tc, row.Uyruk);
+                if (!kimlik.Uygun)
+                    rowErrors.Add(kimlik.Mesaj);
                 if (!identityNumbers.Add(tc))
                 {
                     rowErrors.Add(
@@ -196,6 +200,14 @@ public sealed class StudentImportService
                 rowErrors.Add(
                     "DogumTarihi eksik veya geçersiz.");
             }
+
+            if (string.IsNullOrWhiteSpace(row.Bolum) ||
+                string.IsNullOrWhiteSpace(row.Uyruk) ||
+                string.IsNullOrWhiteSpace(row.TelefonNo) ||
+                string.IsNullOrWhiteSpace(row.IkametgahAdresi) ||
+                string.IsNullOrWhiteSpace(row.TeslimYili) ||
+                string.IsNullOrWhiteSpace(row.SaglikYardimiDurumu))
+                rowErrors.Add("Bölüm, uyruk, telefon, adres, teslim yılı ve sağlık yardımı bilgileri zorunludur.");
 
             // Önceki staj gün sayısı
             if (row.OncekiStajGunSayisi < 0)
@@ -277,6 +289,17 @@ public sealed class StudentImportService
 
             if (mevcutOgrenci != null)
             {
+                var hesapCakismasi = await _db.Kullanicilar.AnyAsync(
+                    user => user.Id != mevcutOgrenci.Id &&
+                        (user.KullaniciAdi == username || user.Eposta == email),
+                    cancellationToken);
+
+                if (hesapCakismasi)
+                {
+                    result.AddError($"Satır {row.RowNumber}: kullanıcı adı veya e-posta başka bir hesaba ait.");
+                    continue;
+                }
+
                 var baskaOgrenci =
                     await _db.Ogrenciler
                         .AnyAsync(
