@@ -186,7 +186,8 @@ namespace StajEvrakDogrulama.Controllers
         }
 
         // Çıkış işlemi
-        [HttpGet]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Cikis()
         {
             await HttpContext.SignOutAsync(

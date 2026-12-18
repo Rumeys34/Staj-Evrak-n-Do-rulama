@@ -13,13 +13,14 @@ namespace StajEvrakDogrulama.Services
         {
             var n = no ?? string.Empty;
 
-            if (n.Length != 11 || !n.All(char.IsDigit))
+            if (n.Length != 11 || !n.All(c => c is >= '0' and <= '9'))
                 return (false, "Kimlik numarası 11 haneli ve yalnızca rakamlardan oluşmalıdır.");
 
-            var yabanci = !string.IsNullOrWhiteSpace(uyruk) &&
-                          !uyruk.Trim().ToUpperInvariant().Replace("İ", "I").StartsWith("T.C")
-                          && !uyruk.Trim().ToUpperInvariant().Replace("İ", "I").StartsWith("TC")
-                          && !uyruk.Trim().ToUpperInvariant().Replace("İ", "I").StartsWith("TURK");
+            var ulke = (uyruk ?? "").Trim().ToUpperInvariant()
+                .Replace("İ", "I").Replace("Ü", "U").Replace("Ç", "C");
+            var yabanci = ulke.Length > 0 && !ulke.StartsWith("T.C", StringComparison.Ordinal)
+                && !ulke.StartsWith("TC", StringComparison.Ordinal)
+                && !ulke.StartsWith("TURK", StringComparison.Ordinal);
 
             if (yabanci)
             {

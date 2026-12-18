@@ -12,7 +12,8 @@ namespace StajEvrakDogrulama.Services
         bool Gecerli,
         string Mesaj,
         string FormYanitUrl,
-        IReadOnlyList<GoogleFormSoru> Sorular);
+        IReadOnlyList<GoogleFormSoru> Sorular,
+        IReadOnlyList<KeyValuePair<string, string>>? GizliAlanlar = null);
 
     public sealed record GoogleFormSonucu(bool Basarili, string Mesaj);
 
@@ -38,14 +39,36 @@ namespace StajEvrakDogrulama.Services
                 !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
                 return false;
 
-            if (uri.Scheme != Uri.UriSchemeHttps)
+            if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort ||
+                !string.IsNullOrEmpty(uri.UserInfo))
                 return false;
 
             var host = uri.Host.ToLowerInvariant();
 
-            return host == "forms.gle" ||
+            return (host == "forms.gle" && uri.AbsolutePath.Length > 1) ||
                    (host == "docs.google.com" &&
-                    uri.AbsolutePath.StartsWith("/forms/", StringComparison.OrdinalIgnoreCase));
+                    uri.AbsolutePath.StartsWith("/forms/d/", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task<HttpResponseMessage> GuvenliGetAsync(string url, CancellationToken ct)
+        {
+            var uri = new Uri(url.Trim());
+            for (var i = 0; i < 6; i++)
+            {
+                if (!UrlBicimiGecerliMi(uri.AbsoluteUri))
+                    throw new HttpRequestException("Form güvenli bir Google adresine yönlendirmiyor.");
+
+                var yanit = await _http.GetAsync(uri, ct);
+                if ((int)yanit.StatusCode is >= 300 and < 400 && yanit.Headers.Location != null)
+                {
+                    var hedef = new Uri(uri, yanit.Headers.Location);
+                    yanit.Dispose();
+                    uri = hedef;
+                    continue;
+                }
+                return yanit;
+            }
+            throw new HttpRequestException("Form çok fazla yönlendirme içeriyor.");
         }
 
         public async Task<GoogleFormBilgi> DogrulaAsync(string? url, CancellationToken ct = default)
@@ -60,7 +83,7 @@ namespace StajEvrakDogrulama.Services
 
             try
             {
-                using var yanit = await _http.GetAsync(url!.Trim(), ct);
+                using var yanit = await GuvenliGetAsync(url!, ct);
                 var sonUri = yanit.RequestMessage?.RequestUri;
 
                 if (!yanit.IsSuccessStatusCode || sonUri == null)
@@ -85,7 +108,8 @@ namespace StajEvrakDogrulama.Services
                 var yanitUrl =
                     $"https://docs.google.com/forms/d/e/{idEslesme.Groups["id"].Value}/formResponse";
 
-                return new GoogleFormBilgi(true, "Form bağlantısı geçerli.", yanitUrl, sorular);
+                return new GoogleFormBilgi(true, "Form bağlantısı geçerli.", yanitUrl, sorular,
+                    GizliAlanlariOku(html));
             }
             catch (Exception ex) when (
                 ex is HttpRequestException or TaskCanceledException or JsonException)
@@ -119,6 +143,10 @@ namespace StajEvrakDogrulama.Services
                     continue;
                 }
 
+                if (soru.Tur is not (0 or 1 or 9))
+                    return new GoogleFormSonucu(false,
+                        $"'{soru.Baslik.Trim()}' sorusunu kısa yanıt, paragraf veya tarih türüne çevirin.");
+
                 // Tür 9 = tarih sorusu
                 if (soru.Tur == 9 &&
                     DateTime.TryParseExact(deger, "dd.MM.yyyy", CultureInfo.InvariantCulture,
@@ -142,6 +170,9 @@ namespace StajEvrakDogrulama.Services
             if (alanlar.Count == 0)
                 return new GoogleFormSonucu(false,
                     "Formdaki hiçbir sütun belge bilgileriyle eşleştirilemedi.");
+
+            if (bilgi.GizliAlanlar != null)
+                alanlar.AddRange(bilgi.GizliAlanlar);
 
             try
             {
@@ -235,6 +266,24 @@ namespace StajEvrakDogrulama.Services
         }
 
         // ---------------- FORM HTML'İNDEN SORULARI OKU ----------------
+
+        private static IReadOnlyList<KeyValuePair<string, string>> GizliAlanlariOku(string html)
+        {
+            var izinli = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "fvv", "partialResponse", "pageHistory", "fbzx", "submissionTimestamp"
+            };
+            var alanlar = new List<KeyValuePair<string, string>>();
+            foreach (Match input in Regex.Matches(html, @"<input\b[^>]*>", RegexOptions.IgnoreCase))
+            {
+                var ad = Regex.Match(input.Value, """\bname\s*=\s*["']([^"']*)["']""", RegexOptions.IgnoreCase);
+                var deger = Regex.Match(input.Value, """\bvalue\s*=\s*["']([^"']*)["']""", RegexOptions.IgnoreCase);
+                if (!ad.Success || !deger.Success || !izinli.Remove(ad.Groups[1].Value))
+                    continue;
+                alanlar.Add(new(ad.Groups[1].Value, System.Net.WebUtility.HtmlDecode(deger.Groups[1].Value)));
+            }
+            return alanlar;
+        }
 
         private static JsonElement? FbVeriCikar(string html)
         {

@@ -100,7 +100,12 @@ namespace StajEvrakDogrulama.Services
                 ws.Cell(satir, 10).Value = b.StajGunSayisi?.ToString() ?? "";
                 ws.Cell(satir, 11).Value = DevamEtmedigiGunler(b);
                 ws.Cell(satir, 12).Value = "H"; // Yurtdışı stajı: sistem şu an yalnızca yurtiçi varsayar.
-                ws.Cell(satir, 13).Value = b.FirmaAdi ?? "";
+                var firmaAdi = string.IsNullOrWhiteSpace(b.FirmaAdi)
+                    ? FirmaBilgisiOkuyucu.Ad(b.OcrMetni) : b.FirmaAdi;
+                var firmaAdresi = FirmaBilgisiOkuyucu.Adres(b.OcrMetni);
+                ws.Cell(satir, 13).Value = string.Join("\n",
+                    new[] { firmaAdi, firmaAdresi }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                ws.Cell(satir, 13).Style.Alignment.WrapText = true;
             }
 
             ws.Cell("C27").Value = "Tarih : " + DateTime.Now.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

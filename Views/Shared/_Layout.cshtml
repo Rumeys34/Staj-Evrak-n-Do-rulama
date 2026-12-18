@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -42,7 +42,10 @@
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <span class="navbar-text me-3">@User.Identity.Name</span>
-                        <a class="btn btn-sm btn-outline-danger" asp-controller="Giris" asp-action="Cikis">Çıkış</a>
+                        <a class="btn btn-sm btn-outline-secondary me-2" asp-controller="Hesap" asp-action="SifreDegistir">Şifre değiştir</a>
+                        <form asp-controller="Giris" asp-action="Cikis" method="post">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Çıkış</button>
+                        </form>
                     }
                 </div>
             </div>

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using StajEvrakDogrulama.Data;
 using StajEvrakDogrulama.Models;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using DocumentFormat.OpenXml.Packaging;
 
 namespace StajEvrakDogrulama.Services
@@ -14,6 +15,7 @@ namespace StajEvrakDogrulama.Services
     public sealed class Ek16KontrolService
     {
         private readonly VeritabaniBaglami _db;
+        private readonly IWebHostEnvironment _env;
 
         private static readonly string[] IzinliUzantilar =
         {
@@ -25,9 +27,10 @@ namespace StajEvrakDogrulama.Services
             ".png"
         };
 
-        public Ek16KontrolService(VeritabaniBaglami db)
+        public Ek16KontrolService(VeritabaniBaglami db, IWebHostEnvironment env)
         {
             _db = db;
+            _env = env;
         }
 
         public async Task KontrolEt(int belgeId)
@@ -106,56 +109,10 @@ namespace StajEvrakDogrulama.Services
             }
 
             // =====================================================
-            // 3. PDF DIŞI DOSYALAR
-            // =====================================================
-
-            if (!belge.DosyaTuru.Equals(
-                    ".pdf",
-                    StringComparison.OrdinalIgnoreCase) &&
-                    !belge.DosyaTuru.Equals(
-                    ".docx",
-                    StringComparison.OrdinalIgnoreCase)
-                && !belge.DosyaTuru.Equals(
-                    ".jpg",
-                    StringComparison.OrdinalIgnoreCase)
-                && !belge.DosyaTuru.Equals(
-                    ".jpeg",
-                    StringComparison.OrdinalIgnoreCase)
-                && !belge.DosyaTuru.Equals(
-                    ".png",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                rapor.Add(
-                    "İçerik analizi şu an PDF ve DOCX dosyaları için destekleniyor.");
-
-                belge.Durum = "İnceleniyor";
-                belge.KontrolRaporu =
-                    string.Join(Environment.NewLine, rapor);
-
-                await _db.SaveChangesAsync();
-                return;
-            }
-
-            // =====================================================
             // 4. PDF DOSYA YOLUNU BUL
             // =====================================================
 
-            var webRoot =
-                Path.Combine(
-                    Directory.GetCurrentDirectory(),
-                    "wwwroot");
-
-            var goreliYol =
-                belge.DosyaYolu
-                    .TrimStart('/')
-                    .Replace(
-                        '/',
-                        Path.DirectorySeparatorChar);
-
-            var fizikselYol =
-                Path.Combine(
-                    webRoot,
-                    goreliYol);
+            var fizikselYol = BelgeDosyaDeposu.Yol(_env, belge.DosyaYolu);
 
             if (!File.Exists(fizikselYol))
             {
@@ -191,13 +148,15 @@ namespace StajEvrakDogrulama.Services
                             ".docx",
                             StringComparison.OrdinalIgnoreCase)
                             ? DocxMetniniOku(fizikselYol)
-                            : ResimMetniniOku(fizikselYol);
+                            : belge.DosyaTuru.Equals(".doc", StringComparison.OrdinalIgnoreCase)
+                                ? await DocMetniniOkuAsync(fizikselYol)
+                                : ResimMetniniOku(fizikselYol);
             }
             catch
             {
                 rapor.Add(
-                    "PDF dosyası okunamadı. Dosyanın bozuk veya " +
-                    "şifreli olup olmadığını kontrol edin.");
+                    "Dosya okunamadı. Dosyanın bozuk veya şifreli olmadığını kontrol edin. " +
+                    "DOC dosyaları için LibreOffice gereklidir.");
 
                 belge.Durum = "Hatalı/Eksik";
 
@@ -558,7 +517,7 @@ namespace StajEvrakDogrulama.Services
              */
 
             var pdfGunSayisi =
-                StajGunSayisiBul(metin);
+                StajGunSayisiBul(metin, hamMetin);
 
             var gunSayisiGecerli =
                 int.TryParse(
@@ -684,11 +643,10 @@ namespace StajEvrakDogrulama.Services
                     .FirstOrDefault(e => !EpostaEslesiyorMu(e, ogrenci.Eposta));
 
             var telefonlar =
-                Regex.Matches(metin, @"(?<!\d)0?[2-5]\d{9}(?!\d)")
+                Regex.Matches(hamMetin, @"(?<!\d)(?:\+?\s*90[\s-]*|0)?[2-5](?:[\s-]*\d){9}(?!\d)")
                     .Select(m => m.Value.TrimStart('0'))
                     .Distinct()
-                    .Where(t => t != (ogrenci.TelefonNo ?? string.Empty).Where(char.IsDigit)
-                        .Aggregate("", (x, c) => x + c).TrimStart('0'))
+                    .Where(t => !TelefonEslesiyorMu(t, ogrenci.TelefonNo))
                     .ToList();
 
             if (string.IsNullOrWhiteSpace(isverenEposta) || telefonlar.Count == 0)
@@ -787,7 +745,7 @@ namespace StajEvrakDogrulama.Services
 
             foreach (var sayfa in document.GetPages())
             {
-                sb.AppendLine(sayfa.Text);
+                sb.AppendLine(ContentOrderTextExtractor.GetText(sayfa));
             }
 
             var pdfMetni = sb.ToString();
@@ -857,7 +815,63 @@ namespace StajEvrakDogrulama.Services
         {
             using var document = WordprocessingDocument.Open(dosyaYolu, false);
 
-            return document.MainDocumentPart?.Document?.Body?.InnerText ?? string.Empty;
+            var body = document.MainDocumentPart?.Document?.Body;
+            return body == null ? string.Empty : string.Join(Environment.NewLine,
+                body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().Select(p => p.InnerText));
+        }
+
+        private static async Task<string> DocMetniniOkuAsync(string dosyaYolu)
+        {
+            var klasor = Directory.CreateTempSubdirectory("staj-doc-").FullName;
+            try
+            {
+                var girdi = Path.Combine(klasor, "belge.doc");
+                File.Copy(dosyaYolu, girdi);
+                var profil = new Uri(Path.Combine(klasor, "profil") + Path.DirectorySeparatorChar);
+                var program = Environment.GetEnvironmentVariable("STAJ_SOFFICE");
+                if (string.IsNullOrWhiteSpace(program))
+                {
+                    var windowsYolu = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                        "LibreOffice", "program", "soffice.exe");
+                    program = File.Exists(windowsYolu) ? windowsYolu : "soffice";
+                }
+
+                var ayar = new System.Diagnostics.ProcessStartInfo(program)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                foreach (var arg in new[]
+                {
+                    "-env:UserInstallation=" + profil.AbsoluteUri,
+                    "--headless", "--convert-to", "docx", "--outdir", klasor, girdi
+                })
+                    ayar.ArgumentList.Add(arg);
+
+                using var process = System.Diagnostics.Process.Start(ayar)
+                    ?? throw new IOException("LibreOffice başlatılamadı.");
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                try
+                {
+                    await process.WaitForExitAsync(timeout.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    process.Kill(entireProcessTree: true);
+                    throw new TimeoutException("DOC dönüştürme süresi aşıldı.");
+                }
+                var cikti = Path.Combine(klasor, "belge.docx");
+                if (process.ExitCode != 0 || !File.Exists(cikti))
+                    throw new IOException("DOC dosyası dönüştürülemedi.");
+                return DocxMetniniOku(cikti);
+            }
+            finally
+            {
+                try { Directory.Delete(klasor, recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
 
         private static string ResimMetniniOku(string dosyaYolu)
@@ -1105,9 +1119,9 @@ namespace StajEvrakDogrulama.Services
         // Telefonu ham metinde "+90 xxx xxx xx xx" biçimi dahil olduğu gibi arar.
         private static string HamTelefonBul(string hamMetin, string bulunanTelefon)
         {
-            var bicimli = Regex.Match(hamMetin, @"\+90\s*\d{3}\s*\d{3}\s*\d{2}\s*\d{2}");
-            if (bicimli.Success)
-                return Regex.Replace(bicimli.Value, @"\s+", " ").Replace("+90 ", "+90 ").Trim();
+            foreach (Match bicimli in Regex.Matches(hamMetin, @"\+90\s*\d{3}\s*\d{3}\s*\d{2}\s*\d{2}"))
+                if (TelefonEslesiyorMu(bicimli.Value, bulunanTelefon))
+                    return Regex.Replace(bicimli.Value, @"\s+", " ").Trim();
 
             return bulunanTelefon;
         }
@@ -1275,8 +1289,13 @@ namespace StajEvrakDogrulama.Services
         // =========================================================
 
         private static string StajGunSayisiBul(
-            string metin)
+            string metin, string hamMetin)
         {
+            // Satır sonunu koruyarak sonraki bölüm numarasının sayıya eklenmesini önle.
+            var satir = Regex.Match(hamMetin,
+                @"STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (satir.Success) return satir.Groups[1].Value;
             /*
              * PDF'deki gerçek metin:
              *

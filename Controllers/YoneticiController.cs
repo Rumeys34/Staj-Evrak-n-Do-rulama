@@ -10,6 +10,7 @@ using StajEvrakDogrulama.Services;
 namespace StajEvrakDogrulama.Controllers
 {
     [Authorize(Roles = "ROLE_ADMIN")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
     public class YoneticiController : Controller
     {
         private readonly VeritabaniBaglami _db;
@@ -149,11 +150,20 @@ namespace StajEvrakDogrulama.Controllers
             if (belge == null)
                 return NotFound();
 
-            if (belge.Durum != Ek16Belge.DurumInceleniyor)
+            if (belge.Durum != Ek16Belge.DurumInceleniyor ||
+                !belge.FormatKontrolu || !belge.OgrenciBilgileriKontrolu ||
+                !belge.TcKimlikKontrolu || !belge.IletisimBilgileriKontrolu ||
+                !belge.TarihKontrolu || !belge.StajGunKontrolu || !belge.BosAlanKontrolu)
             {
                 TempData["Mesaj"] =
                     "Yalnızca otomatik kontrolleri geçmiş (İnceleniyor) belgeler onaylanabilir.";
 
+                return RedirectToAction(nameof(Belge), new { id });
+            }
+
+            if (belge.MuhendisSayisi is < 5 && string.IsNullOrWhiteSpace(belge.MuhendisBolumu))
+            {
+                TempData["Mesaj"] = "Mühendis sayısı 5'in altındaysa mezun olunan bölüm girilmelidir.";
                 return RedirectToAction(nameof(Belge), new { id });
             }
 
@@ -398,15 +408,7 @@ namespace StajEvrakDogrulama.Controllers
 
         private string FizikselYol(Ek16Belge belge)
         {
-            var webRoot = string.IsNullOrWhiteSpace(_env.WebRootPath)
-                ? Path.Combine(_env.ContentRootPath, "wwwroot")
-                : _env.WebRootPath;
-
-            return Path.Combine(
-                webRoot,
-                belge.DosyaYolu
-                    .TrimStart('/')
-                    .Replace('/', Path.DirectorySeparatorChar));
+            return BelgeDosyaDeposu.Yol(_env, belge.DosyaYolu);
         }
 
         private static bool Eslesiyor(BelgeSatiri s, AdminFiltre f)

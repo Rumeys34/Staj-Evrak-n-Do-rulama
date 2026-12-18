@@ -19,6 +19,11 @@
                     Kullanıcı Girişi
                 </h5>
 
+                @if (TempData["Mesaj"] is string mesaj)
+                {
+                    <div class="alert alert-success">@mesaj</div>
+                }
+
                 <form asp-controller="Giris"
                       asp-action="Index"
                       method="post">
@@ -55,11 +60,6 @@
                         Giriş Yap
                     </button>
                    
-                    <div class="text-center mt-3">
-                        <a asp-controller="Kayit" asp-action="Index">
-                            Hesabın yok mu? -- Kayıt Ol
-                        </a>
-                    </div>
                 </form>
 
             </div>

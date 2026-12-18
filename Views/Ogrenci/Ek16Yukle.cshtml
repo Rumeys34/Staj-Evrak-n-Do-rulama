@@ -278,12 +278,10 @@
                             </form>
                         }
 
-                        @if (!string.IsNullOrWhiteSpace(Model.GoogleFormSonuc))
-                        {
-                            <div class="form-text mt-2">
-                                Form durumu: @Model.GoogleFormSonuc
-                            </div>
-                        }
+                        <div class="form-text mt-2">
+                            Form durumu: @(string.IsNullOrWhiteSpace(Model.GoogleFormSonuc)
+                                ? "Henüz gönderilmedi." : Model.GoogleFormSonuc)
+                        </div>
 
                     </div>
                 </div>
