@@ -265,7 +265,7 @@
                                   class="row g-2">
                                 @Html.AntiForgeryToken()
                                 <div class="col-md-9">
-                                    <input type="url"
+                                    <input type="text"
                                            name="googleFormUrl"
                                            class="form-control"
                                            value="@Model.GoogleFormUrl"
@@ -282,6 +282,7 @@
                             Form durumu: @(string.IsNullOrWhiteSpace(Model.GoogleFormSonuc)
                                 ? "Henüz gönderilmedi." : Model.GoogleFormSonuc)
                         </div>
+                        <partial name="_FormGonderilenVeri" model="Model" />
 
                     </div>
                 </div>

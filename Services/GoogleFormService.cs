@@ -14,9 +14,10 @@ namespace StajEvrakDogrulama.Services
         string FormYanitUrl,
         IReadOnlyList<GoogleFormSoru> Sorular,
         IReadOnlyList<KeyValuePair<string, string>>? GizliAlanlar = null);
-
-    public sealed record GoogleFormSonucu(bool Basarili, string Mesaj);
-
+    public sealed record GoogleFormSonucu(
+    bool Basarili,
+    string Mesaj,
+    IReadOnlyList<GoogleFormGonderilenAlan>? GonderilenAlanlar = null);
     public sealed class GoogleFormService
     {
         private static readonly Regex FormIdRegex = new(
@@ -80,7 +81,12 @@ namespace StajEvrakDogrulama.Services
                     "Geçerli bir Google Form bağlantısı girin " +
                     "(https://docs.google.com/forms/... veya https://forms.gle/...).",
                     string.Empty, bos);
-
+            var kontrolUri = new Uri(url!.Trim());
+            if (kontrolUri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase) &&
+                !kontrolUri.AbsolutePath.StartsWith("/forms/d/e/", StringComparison.OrdinalIgnoreCase))
+                return new GoogleFormBilgi(false,
+                    "Bu bir düzenleme bağlantısı. Formun gönderim (viewform) bağlantısını girin.",
+                    string.Empty, bos);
             try
             {
                 using var yanit = await GuvenliGetAsync(url!, ct);
@@ -132,9 +138,11 @@ namespace StajEvrakDogrulama.Services
             var degerler = DegerleriHazirla(ogrenci, belge);
             var alanlar = new List<KeyValuePair<string, string>>();
             var eslesmeyenZorunlular = new List<string>();
+            var gonderilenler = new List<GoogleFormGonderilenAlan>();
 
             foreach (var soru in bilgi.Sorular)
             {
+                var baslik = soru.Baslik.Trim();
                 var deger = DegerBul(soru.Baslik, degerler);
 
                 if (deger == null)
@@ -143,15 +151,20 @@ namespace StajEvrakDogrulama.Services
                     continue;
                 }
 
+                gonderilenler.Add(new GoogleFormGonderilenAlan(baslik, deger));
+
                 if (soru.Tur is not (0 or 1 or 2 or 9))
                     return new GoogleFormSonucu(false,
-                        $"'{soru.Baslik.Trim()}' sorusunu kısa yanıt, paragraf veya tarih türüne çevirin.");
+                        $"'{baslik}' sorusunu kısa yanıt, paragraf veya tarih türüne çevirin.");
 
                 // Tür 9 = tarih sorusu
-                if (soru.Tur == 9 &&
-                    DateTime.TryParseExact(deger, "dd.MM.yyyy", CultureInfo.InvariantCulture,
-                        DateTimeStyles.None, out var tarih))
+                if (soru.Tur == 9)
                 {
+                    if (!DateTime.TryParseExact(deger, "dd.MM.yyyy", CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out var tarih))
+                        return new GoogleFormSonucu(false,
+                            $"'{baslik}' tarihi gg.aa.yyyy biçiminde olmalıdır.");
+
                     alanlar.Add(new($"entry.{soru.GirisId}_year", tarih.Year.ToString()));
                     alanlar.Add(new($"entry.{soru.GirisId}_month", tarih.Month.ToString()));
                     alanlar.Add(new($"entry.{soru.GirisId}_day", tarih.Day.ToString()));
@@ -183,12 +196,12 @@ namespace StajEvrakDogrulama.Services
                 var basarili =
                     yanit.IsSuccessStatusCode &&
                     (govde.Contains("freebirdFormviewerViewResponseConfirmationMessage") ||
-                     govde.Contains("Yanıtınız kaydedildi", StringComparison.OrdinalIgnoreCase) ||
-                     govde.Contains("Your response has been recorded", StringComparison.OrdinalIgnoreCase) ||
-                     govde.Contains("Yanıtınız kaydedilmiştir", StringComparison.OrdinalIgnoreCase));
+                    govde.Contains("Yanıtınız kaydedildi", StringComparison.OrdinalIgnoreCase) ||
+                    govde.Contains("Your response has been recorded", StringComparison.OrdinalIgnoreCase) ||
+                    govde.Contains("Yanıtınız kaydedilmiştir", StringComparison.OrdinalIgnoreCase));
 
                 return basarili
-                    ? new GoogleFormSonucu(true, "Belge bilgileri Google Form'a kaydedildi.")
+                    ? new GoogleFormSonucu(true, "Belge bilgileri Google Form'a kaydedildi.", gonderilenler)
                     : new GoogleFormSonucu(false,
                         $"Google Form yanıtı kabul etmedi (HTTP {(int)yanit.StatusCode}). " +
                         "Form kapalı, giriş gerektiriyor veya doğrulama kuralı olabilir.");

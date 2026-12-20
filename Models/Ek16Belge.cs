@@ -76,6 +76,9 @@ namespace StajEvrakDogrulama.Models
         public string GoogleFormUrl { get; set; } = string.Empty;
         public bool GoogleFormGonderildi { get; set; }
         public string GoogleFormSonuc { get; set; } = string.Empty;
+        // Forma gönderilen sütun/değer listesi (JSON). Başarılı gönderimde doldurulur.
+        public string GoogleFormGonderilenVeri { get; set; } = string.Empty;
+        public DateTime? GoogleFormGonderimTarihi { get; set; }
         public DateTime? TamamlanmaTarihi { get; set; }
 
         public IReadOnlyList<DayOfWeek> SecilenGunler() =>
@@ -84,6 +87,22 @@ namespace StajEvrakDogrulama.Models
                 .Select(x => int.TryParse(x, out var n) && n >= 0 && n <= 6 ? (DayOfWeek?)(DayOfWeek)n : null)
                 .Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
 
+        public IReadOnlyList<GoogleFormGonderilenAlan> GonderilenAlanlar()
+        {
+            if (string.IsNullOrWhiteSpace(GoogleFormGonderilenVeri))
+                return Array.Empty<GoogleFormGonderilenAlan>();
+
+            try
+            {
+                return System.Text.Json.JsonSerializer
+                        .Deserialize<List<GoogleFormGonderilenAlan>>(GoogleFormGonderilenVeri)
+                    ?? new List<GoogleFormGonderilenAlan>();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return Array.Empty<GoogleFormGonderilenAlan>();
+            }
+        }
         public bool Tamamlandi => Durum == DurumTamamlandi;
     }
 }

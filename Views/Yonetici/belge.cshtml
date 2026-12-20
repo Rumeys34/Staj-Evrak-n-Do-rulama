@@ -112,13 +112,18 @@
                             <dt class="col-5">Form sonucu</dt>
                             <dd class="col-7">@b.GoogleFormSonuc</dd>
                         }
-
+                        @if (b.GoogleFormGonderimTarihi.HasValue)
+                        {
+                            <dt class="col-5">Form gönderim zamanı</dt>
+                            <dd class="col-7">@b.GoogleFormGonderimTarihi.Value.ToString("dd.MM.yyyy HH:mm")</dd>
+                        }
                         @if (b.TamamlanmaTarihi.HasValue)
                         {
                             <dt class="col-5">Tamamlanma</dt>
                             <dd class="col-7">@b.TamamlanmaTarihi.Value.ToString("dd.MM.yyyy HH:mm")</dd>
                         }
                     </dl>
+                    <partial name="_FormGonderilenVeri" model="b" />
                 </div>
             </div>
 

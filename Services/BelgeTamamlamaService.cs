@@ -54,6 +54,9 @@ namespace StajEvrakDogrulama.Services
             }
 
             belge.GoogleFormGonderildi = true;
+            belge.GoogleFormGonderimTarihi = DateTime.Now;
+            belge.GoogleFormGonderilenVeri = System.Text.Json.JsonSerializer.Serialize(
+                sonuc.GonderilenAlanlar ?? Array.Empty<GoogleFormGonderilenAlan>());
             belge.Durum = Ek16Belge.DurumTamamlandi;
             belge.TamamlanmaTarihi = DateTime.Now;
 

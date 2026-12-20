@@ -51,6 +51,12 @@ namespace StajEvrakDogrulama.Migrations
 
                     b.Property<bool>("GoogleFormGonderildi")
                         .HasColumnType("INTEGER");
+                                        b.Property<string>("GoogleFormGonderilenVeri")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("GoogleFormGonderimTarihi")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("GoogleFormSonuc")
                         .IsRequired()
