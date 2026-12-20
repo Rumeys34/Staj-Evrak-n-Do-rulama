@@ -113,7 +113,7 @@ namespace StajEvrakDogrulama.Services
         }
 
         // Staj aralığında seçili günlere denk gelen resmî tatiller
-        private static string DevamEtmedigiGunler(Ek16Belge b)
+        internal static string DevamEtmedigiGunler(Ek16Belge b)
         {
             if (!b.StajBaslangic.HasValue || !b.StajBitis.HasValue) return "";
 
@@ -159,7 +159,7 @@ namespace StajEvrakDogrulama.Services
         }
 
         // Ek-16'da işaretlenen sağlık yardımı rakamı (1-6)
-        private static string SaglikRakami(string? durum)
+        internal static string SaglikRakami(string? durum)
         {
             var m = Regex.Match(durum ?? "", @"[1-6]");
             return m.Success ? m.Value : (durum ?? "");

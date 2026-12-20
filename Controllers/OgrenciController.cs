@@ -73,6 +73,7 @@ namespace StajEvrakDogrulama.Controllers
 
             if (student == null)
                 return NotFound();
+            ViewBag.SonBelge = await SonBelgeyiGetirAsync(userId);
 
             return View(student);
         }

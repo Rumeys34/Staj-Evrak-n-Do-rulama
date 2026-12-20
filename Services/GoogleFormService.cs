@@ -143,7 +143,7 @@ namespace StajEvrakDogrulama.Services
                     continue;
                 }
 
-                if (soru.Tur is not (0 or 1 or 9))
+                if (soru.Tur is not (0 or 1 or 2 or 9))
                     return new GoogleFormSonucu(false,
                         $"'{soru.Baslik.Trim()}' sorusunu kısa yanıt, paragraf veya tarih türüne çevirin.");
 
@@ -208,24 +208,38 @@ namespace StajEvrakDogrulama.Services
         {
             static string Tarih(DateTime? t) =>
                 t?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
+            var kimlik = o.TcKimlikNo ?? string.Empty;
+            var kimlikUyruk = kimlik.StartsWith("99") && !string.IsNullOrWhiteSpace(o.Uyruk)
+                ? $"{kimlik} {o.Uyruk}" : kimlik;
+
+            var firmaAdi = string.IsNullOrWhiteSpace(b.FirmaAdi)
+                ? FirmaBilgisiOkuyucu.Ad(b.OcrMetni) : b.FirmaAdi;
+            var firmaAdresi = FirmaBilgisiOkuyucu.Adres(b.OcrMetni);
+            var isletme = string.Join(" - ",
+                new[] { firmaAdi, firmaAdresi }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
             return new List<(string[], string)>
             {
+                (new[] { "ISLETME", "FIRMA", "ISYERI", "KURUM", "SIRKET" }, isletme),
+                (new[] { "YURTDISI" }, "H"),
+                (new[] { "SAGLIK" }, Ek17Service.SaglikRakami(o.SaglikYardimiDurumu)),
+                (new[] { "DEVAMETMEDIGI" }, Ek17Service.DevamEtmedigiGunler(b)),
                 (new[] { "ADSOYAD", "ADISOYADI", "ISIMSOYISIM" }, o.AdSoyad),
                 (new[] { "OGRENCINO", "OGRENCINUMARASI", "OKULNO" }, o.OgrenciNo),
-                (new[] { "TCKIMLIK", "KIMLIKNO" }, o.TcKimlikNo),
+                (new[] { "TCKIMLIK", "KIMLIKNO" }, kimlikUyruk),
                 (new[] { "BOLUM" }, o.Bolum),
                 (new[] { "UYRUK" }, o.Uyruk),
                 (new[] { "EPOSTA", "MAIL" }, o.Eposta),
                 (new[] { "TELEFON", "GSM", "CEP" }, o.TelefonNo),
                 (new[] { "ADRES" }, o.IkametgahAdresi),
                 (new[] { "DOGUMTARIHI" }, Tarih(o.DogumTarihi)),
-                (new[] { "FIRMA", "ISYERI", "KURUM", "SIRKET" }, b.FirmaAdi),
                 (new[] { "BASLANGIC", "BASLAMA" }, Tarih(b.StajBaslangic)),
                 (new[] { "BITIS" }, Tarih(b.StajBitis)),
                 (new[] { "GUNSAYISI", "STAJGUN", "SURE" }, b.StajGunSayisi?.ToString() ?? string.Empty),
                 (new[] { "MUHENDISSAYISI" }, b.MuhendisSayisi?.ToString() ?? string.Empty)
             };
+
+            
         }
 
         private static string? DegerBul(

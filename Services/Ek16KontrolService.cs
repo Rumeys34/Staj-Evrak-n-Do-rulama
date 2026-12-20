@@ -659,7 +659,7 @@ namespace StajEvrakDogrulama.Services
             var isverenEposta =
                 Regex.Matches(hamMetin,
                         @"[A-Z0-9._%+\-]+[ \t]*@[ \t]*[A-Z0-9\-]+(?:[ \t]*\.[ \t]*[A-Z0-9\-]+)+",
-                        RegexOptions.IgnoreCase)
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
                     .Select(m => Regex.Replace(m.Value, @"\s+", ""))
                     .FirstOrDefault(e => !EpostaEslesiyorMu(e, ogrenci.Eposta));
 

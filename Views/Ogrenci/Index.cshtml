@@ -89,13 +89,41 @@
 
                     <h2 class="h5">Kontrol Raporlarım</h2>
 
-                    <p class="text-muted">
-                        Yüklenen belgelerin kontrol sonuçları burada gösterilecek.
-                    </p>
+                    @{
+                        var belge = ViewBag.SonBelge as StajEvrakDogrulama.Models.Ek16Belge;
+                        var rozetSinifi = belge?.Durum switch
+                        {
+                            "Onaylandı" => "bg-success",
+                            "Hatalı/Eksik" => "bg-danger",
+                            "Tamamlandı" => "bg-primary",
+                            _ => "bg-warning text-dark"
+                        };
+                    }
 
-                    <span class="badge text-bg-secondary">
-                        Henüz rapor yok
-                    </span>
+                    @if (belge == null)
+                    {
+                        <p class="text-muted">
+                            Yüklenen belgelerin kontrol sonuçları burada gösterilecek.
+                        </p>
+                        <span class="badge text-bg-secondary">Henüz rapor yok</span>
+                    }
+                    else
+                    {
+                        <p class="mb-2">
+                            <strong>Durum:</strong>
+                            <span class="badge @rozetSinifi">@belge.Durum</span>
+                        </p>
+
+                        @if (!string.IsNullOrWhiteSpace(belge.KontrolRaporu))
+                        {
+                            <pre class="small bg-light border rounded p-2 mb-2"
+                                style="white-space: pre-wrap; max-height: 200px; overflow-y: auto;">@belge.KontrolRaporu</pre>
+                        }
+
+                        <a asp-action="Ek16Yukle" class="btn btn-outline-primary btn-sm">
+                            Belge sayfasına git
+                        </a>
+                    }
 
                 </div>
             </div>
