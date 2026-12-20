@@ -219,7 +219,7 @@ namespace StajEvrakDogrulama.Controllers
                 return View(
                     await SonBelgeyiGetirAsync(userId));
             }
-
+            var dosyaBytes = await System.IO.File.ReadAllBytesAsync(fizikselDosyaYolu);
             // Veritabanına kaydedilecek belge nesnesi
             var belge = new Ek16Belge
             {
@@ -247,7 +247,10 @@ namespace StajEvrakDogrulama.Controllers
             };
 
             // Belgeyi veritabanına ekle
+            
             _db.Ek16Belgeler.Add(belge);
+            _db.BelgeDosyaIcerikleri.Add(new BelgeDosyaIcerigi { Belge = belge, Icerik = dosyaBytes });
+
 
             await _db.SaveChangesAsync();
 

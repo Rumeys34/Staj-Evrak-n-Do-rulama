@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using StajEvrakDogrulama.Data;
 using StajEvrakDogrulama.Models;
 using StajEvrakDogrulama.Yardimcilar;
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,8 +16,7 @@ builder.Services.AddDataProtection()
     .SetApplicationName("StajEvrakDogrulama");
 
 builder.Services.AddDbContext<VeritabaniBaglami>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")
-        ?? "Data Source=StajEvrakDogrulama.db"));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddControllersWithViews();
 

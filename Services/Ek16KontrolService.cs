@@ -113,7 +113,7 @@ namespace StajEvrakDogrulama.Services
             // =====================================================
 
             var fizikselYol = BelgeDosyaDeposu.Yol(_env, belge.DosyaYolu);
-
+            await BelgeDosyaDeposu.DiskeYazAsync(_env, _db, belge);
             if (!File.Exists(fizikselYol))
             {
                 rapor.Add(

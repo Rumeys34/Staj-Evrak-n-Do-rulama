@@ -119,6 +119,7 @@ namespace StajEvrakDogrulama.Controllers
                 return NotFound();
 
             var yol = FizikselYol(belge);
+            await BelgeDosyaDeposu.DiskeYazAsync(_env, _db, belge);
 
             if (!System.IO.File.Exists(yol))
                 return NotFound("Dosya sunucuda bulunamadı.");
