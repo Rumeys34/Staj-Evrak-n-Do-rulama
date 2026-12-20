@@ -27,3 +27,5 @@ wwwroot/uploads/
 App_Data/
 __pycache__/
 *.pyc
+istek.json
+cevap.json

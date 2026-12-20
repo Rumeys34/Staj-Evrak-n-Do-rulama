@@ -902,26 +902,87 @@ namespace StajEvrakDogrulama.Services
                 catch (UnauthorizedAccessException) { }
             }
         }
-
+        private static readonly IGorselMetinOkuyucu GorselOkuyucu = new GeminiOkuyucu();
         private static string ResimMetniniOku(string dosyaYolu)
         {
-            var tessdataYolu = Path.Combine(
-                AppContext.BaseDirectory,
-                "tessdata");
+            var hazirYol = ResimiOcrIcinHazirla(dosyaYolu);
 
-            using var engine = new Engine(
-                  tessdataYolu,
-                  "tur+eng",
-                  EngineMode.Default);
+            try
+            {
+                // El yazısı destekli API anahtarı varsa önce onu dene.
+                var apiMetni = GorselOkuyucu.Oku(hazirYol);
+                if (!string.IsNullOrWhiteSpace(apiMetni))
+                    return apiMetni;
+                var tessdataYolu = Path.Combine(AppContext.BaseDirectory, "tessdata");
 
-            using var image =
-                TesseractOCR.Pix.Image.LoadFromFile(dosyaYolu);
+                using var engine = new Engine(tessdataYolu, "tur+eng", EngineMode.Default);
+                using var image = TesseractOCR.Pix.Image.LoadFromFile(hazirYol);
+                using var page = engine.Process(image);
 
-            using var page = engine.Process(image);
-
-            return page.Text;
-                
+                return page.Text;
+            }
+            finally
+            {
+                if (hazirYol != dosyaYolu)
+                {
+                    try { File.Delete(hazirYol); } catch (IOException) { }
+                }
+            }
         }
+
+        // Ekran görüntülerindeki koyu kenarları atar, küçük belgeyi OCR için büyütür.
+        private static string ResimiOcrIcinHazirla(string dosyaYolu)
+        {
+            using var kaynak = SkiaSharp.SKBitmap.Decode(dosyaYolu);
+            if (kaynak == null) return dosyaYolu;
+
+            // Açık renkli (sayfa) sütunlarının sınırlarını bul.
+            int sol = kaynak.Width, sag = -1;
+            for (int x = 0; x < kaynak.Width; x += 2)
+            {
+                int acik = 0, toplam = 0;
+                for (int y = 0; y < kaynak.Height; y += 4)
+                {
+                    var p = kaynak.GetPixel(x, y);
+                    if ((p.Red + p.Green + p.Blue) / 3 > 200) acik++;
+                    toplam++;
+                }
+                if (acik > toplam * 0.5)
+                {
+                    if (x < sol) sol = x;
+                    sag = x;
+                }
+            }
+
+            // Sayfa bulunamazsa tüm görüntüyü kullan.
+            if (sag < 0 || sag - sol < kaynak.Width / 5)
+            {
+                sol = 0;
+                sag = kaynak.Width - 1;
+            }
+
+            int genislik = sag - sol + 1;
+            using var kirpilmis = new SkiaSharp.SKBitmap();
+            if (!kaynak.ExtractSubset(kirpilmis, new SkiaSharp.SKRectI(sol, 0, sag + 1, kaynak.Height)))
+                return dosyaYolu;
+
+            // Genişlik 2400 pikselden küçükse büyüt.
+            float olcek = genislik < 2400 ? 2400f / genislik : 1f;
+            var hedefBilgi = new SkiaSharp.SKImageInfo(
+                (int)(kirpilmis.Width * olcek), (int)(kirpilmis.Height * olcek));
+
+            using var sonuc = olcek > 1f
+                ? kirpilmis.Resize(hedefBilgi, new SkiaSharp.SKSamplingOptions(
+                    SkiaSharp.SKFilterMode.Linear, SkiaSharp.SKMipmapMode.Linear))
+                : kirpilmis.Copy();
+            if (sonuc == null) return dosyaYolu;
+
+            var cikis = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.png");
+            using var img = SkiaSharp.SKImage.FromBitmap(sonuc);
+            using var veri = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(cikis, veri.ToArray());
+            return cikis;
+        } 
 
         // =========================================================
         // ARAMA METNİNE DÖNÜŞTÜR
