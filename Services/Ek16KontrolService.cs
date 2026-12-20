@@ -259,6 +259,7 @@ namespace StajEvrakDogrulama.Services
                 DegeriBul(
                     hamMetin,
                     ogrenci.TcKimlikNo,
+                    "TCKIMLIKNOUYRUGU",
                     "TCKIMLIKNO",
                     "TCKIMLIKNUMARASI",
                     "TCKIMLIK");
@@ -576,11 +577,19 @@ namespace StajEvrakDogrulama.Services
             belge.StajGunKontrolu = gunSayisiGecerli && gunKarsilastirmaUygun;
 
             // Mühendis sayısı
+            belge.MuhendisSayisi = null;
             var muhendisEslesme = Regex.Match(hamMetin,
-                @"MUHEND[İIıi]S\s*SAY[İIıi]S[İIıi]\s*[:.-]?\s*(\d{1,3})(?!\d)",
+                @"M\w{1,2}HEND[İIıi]S\s*SAY[İIıi]S[İIıi]\s*[:.\-]?\s*(\d{1,3})(?!\d)",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
             var muhendisMetni = muhendisEslesme.Success ? muhendisEslesme.Groups[1].Value : string.Empty;
 
+            if (muhendisMetni.Length == 0)
+            {
+                // Yedek: harf/satır düzeni farklıysa normalleştirilmiş metinde ara.
+                var yedek = Regex.Match(metin, @"MUHENDISSAYISI[^0-9]{0,40}?(\d{1,3})(?!\d)");
+                if (yedek.Success) muhendisMetni = yedek.Groups[1].Value;
+            }
             var muhendisSayisiBulundu = int.TryParse(muhendisMetni, out var muhendisSayisi);
             var muhendisUygun = false;
 
@@ -648,10 +657,20 @@ namespace StajEvrakDogrulama.Services
             // İşveren bölümü: e-posta + telefon otomatik aranır,
             // ad soyad / görev / imza / kaşe görsel kontrole bırakılır.
             var isverenEposta =
-                Regex.Matches(hamMetin, @"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}", RegexOptions.IgnoreCase)
-                    .Select(m => m.Value)
+                Regex.Matches(hamMetin,
+                        @"[A-Z0-9._%+\-]+[ \t]*@[ \t]*[A-Z0-9\-]+(?:[ \t]*\.[ \t]*[A-Z0-9\-]+)+",
+                        RegexOptions.IgnoreCase)
+                    .Select(m => Regex.Replace(m.Value, @"\s+", ""))
                     .FirstOrDefault(e => !EpostaEslesiyorMu(e, ogrenci.Eposta));
 
+            if (string.IsNullOrWhiteSpace(isverenEposta))
+            {
+                // Yedek: e-posta satıra bölünmüşse '@' sayısına bak (öğrencinin kendi e-postası hariç).
+                var ogrEposta = AramaMetnineDonustur(ogrenci.Eposta);
+                var digerAdet = metin.Count(c => c == '@')
+                    - (ogrEposta.Length > 0 && metin.Contains(ogrEposta) ? 1 : 0);
+                if (digerAdet > 0) isverenEposta = "belgede başka e-posta bulundu";
+            }
             var telefonlar =
                 Regex.Matches(hamMetin, @"(?<!\d)(?:\+?\s*90[\s-]*|0)?[2-5](?:[\s-]*\d){9}(?!\d)")
                     .Select(m => m.Value.TrimStart('0'))
@@ -665,8 +684,10 @@ namespace StajEvrakDogrulama.Services
                 onayAlanlariUygun = false;
                 rapor.Add(
                     "İşveren bölümü eksik görünüyor (ad soyad, görev/ünvan, e-posta veya telefon okunamadı). " +
-                    "Ad soyad, görev/ünvan, imza ve kaşe de dolu olmalıdır.");
-            }
+                    "Ad soyad, görev/ünvan, imza ve kaşe de dolu olmalıdır. " +
+                    $"[Ayrıntı: e-posta={(string.IsNullOrWhiteSpace(isverenEposta) ? "yok" : "var")}, " +
+                    $"telefon={telefonlar.Count}, ad-görev={(isverenAlanlari ? "tamam" : "okunamadı")}]");
+                                    }
             else
             {
                 rapor.Add(
@@ -687,7 +708,6 @@ namespace StajEvrakDogrulama.Services
                 !string.IsNullOrWhiteSpace(pdfAdres) &&
                 tarihlerGecerli &&
                 gunSayisiGecerli &&
-                muhendisUygun &&
                 onayAlanlariUygun &&
                 gorsel.ImzaVar != false && gorsel.KaseVar != false;
 
@@ -714,7 +734,8 @@ namespace StajEvrakDogrulama.Services
                 belge.IletisimBilgileriKontrolu &&
                 belge.TarihKontrolu &&
                 belge.StajGunKontrolu &&
-                belge.BosAlanKontrolu;
+                belge.BosAlanKontrolu &&
+                muhendisUygun ;
 
             if (!otomatikKontrollerBasarili)
             {
@@ -942,16 +963,26 @@ namespace StajEvrakDogrulama.Services
             var satirlar = hamMetin.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(KarsilastirmaMetni).Where(s => s.Length > 0).ToArray();
             var dbDegeri = KarsilastirmaMetni(veritabaniDegeri);
+            if (dbDegeri.Length == 0) return string.Empty;
+
             var etiketVar = false;
             foreach (var etiket in etiketler.Select(KarsilastirmaMetni).OrderByDescending(e => e.Length))
             {
                 for (var i = 0; i < satirlar.Length; i++)
                 {
-                    if (!satirlar[i].StartsWith(etiket, StringComparison.Ordinal)) continue;
-                    etiketVar = true;
-                    var deger = satirlar[i][etiket.Length..];
-                    if (deger.Length == 0 && i + 1 < satirlar.Length) deger = satirlar[i + 1];
-                    if (deger == dbDegeri) return veritabaniDegeri;
+                    var baslangic = 0;
+                    int index;
+                    // Etiket satırın başında ya da ortasında (ikinci sütun) olabilir.
+                    while ((index = satirlar[i].IndexOf(etiket, baslangic, StringComparison.Ordinal)) >= 0)
+                    {
+                        etiketVar = true;
+                        var deger = satirlar[i][(index + etiket.Length)..];
+                        // Değer bir sonraki satırdaysa (tek sütunlu düzen).
+                        if (deger.Length == 0 && i + 1 < satirlar.Length) deger = satirlar[i + 1];
+                        // Satırda yanındaki sütunun metni de olabilir, bu yüzden "ile başlıyor" kontrolü.
+                        if (deger.StartsWith(dbDegeri, StringComparison.Ordinal)) return veritabaniDegeri;
+                        baslangic = index + etiket.Length;
+                    }
                 }
             }
             // Bazı şablonlarda ad, öğrenci başlığının altında tek satırda bulunur.
@@ -963,7 +994,6 @@ namespace StajEvrakDogrulama.Services
             }
             return string.Empty;
         }
-
         private static string AlanArasindanDegerBul(
             string metin,
             string baslangicEtiketi,
@@ -1329,26 +1359,20 @@ namespace StajEvrakDogrulama.Services
         // STAJ GÜN SAYISI BUL
         // =========================================================
 
+        
         private static string StajGunSayisiBul(
             string metin, string hamMetin)
         {
-            // Satır sonunu koruyarak sonraki bölüm numarasının sayıya eklenmesini önle.
+            // "Daha önce yaptığı staj gün sayısı" alanı yanlışlıkla alınmasın.
+            hamMetin = Regex.Replace(hamMetin,
+                @"YAPTI[ĞG]I\s*STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi]", "",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            metin = metin.Replace("YAPTIGISTAJGUNSAYISI", "");
+
             var satir = Regex.Match(hamMetin,
-                @"^[ \t]*STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline);
+                @"STAJ\s*G[ÜU]N\s*SAY[İIıi]S[İIıi][ \t:.-]*(\d{1,3})(?!\d)",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (satir.Success) return satir.Groups[1].Value;
-            /*
-             * PDF'deki gerçek metin:
-             *
-             * STAJGÜNSAYISI30
-             *
-             * Normalize edilmiş metin:
-             *
-             * STAJGUNSAYISI30
-             *
-             * Dolayısıyla etiketten hemen sonra gelen
-             * 1-3 basamaklı sayı alınır.
-             */
 
             var etiketler =
                 new[]

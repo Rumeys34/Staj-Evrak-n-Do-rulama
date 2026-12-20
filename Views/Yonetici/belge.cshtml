@@ -22,7 +22,8 @@
         ("İletişim bilgileri (e-posta, telefon, adres)", b.IletisimBilgileriKontrolu),
         ("Tarihler (teslim süresi, öğretim yılı)", b.TarihKontrolu),
         ("Staj gün sayısı", b.StajGunKontrolu),
-        ("Zorunlu alanlar / mühendis sayısı", b.BosAlanKontrolu),
+        ("Mühendis sayısı", b.MuhendisSayisi is >= 1),
+        ("Zorunlu alanlar (ad, adres, işveren, onay)", b.BosAlanKontrolu),
         ("İmza (yönetici görsel onayı)", b.ImzaKontrolu),
         ("Kaşe (yönetici görsel onayı)", b.KaseKontrolu)
     };
